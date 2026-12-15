@@ -927,45 +927,76 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
 
 const TILTS = [-4, 3, -2, 4, -3, 2];
 
-/** Hero, right side: the chosen work on an orange blob, pinned like stickers; small tilted thumbs pick another. */
+/**
+ * Hero, right side: the works as a fanned stack of collectible cards (3D).
+ * The front card is the featured work; pick another and the deck riffles it to the front with a slap.
+ * It shuffles on its own every few seconds until someone points at it; tilts toward the pointer.
+ */
 function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { games: MemberGameAppearance[]; onDetails: (id: string) => void; uploadSlot?: ReactNode; readOnly?: boolean }) {
+  const deck = games.slice(0, 6);
   const [index, setIndex] = useState(0);
-  const current = games[Math.min(index, Math.max(games.length - 1, 0))];
+  const [paused, setPaused] = useState(false);
+  const count = deck.length;
+  useEffect(() => {
+    if (count < 2 || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => { if (!document.hidden) setIndex((value) => (value + 1) % count); }, 4800);
+    return () => window.clearInterval(timer);
+  }, [count, paused]);
+  const current = deck[Math.min(index, Math.max(count - 1, 0))];
   if (!current) {
     return readOnly ? null : (
       <section className="pf-showcase is-empty" aria-label="ผลงานเด่น">
-        <div className="pf-feature-blob" aria-hidden="true" />
         <div className="pf-showcase-empty"><p>ยังไม่มีผลงาน<br />อัปโหลดชิ้นแรกได้เลย เพื่อนและครูจะเห็นตรงนี้</p>{uploadSlot}</div>
       </section>
     );
   }
-  const image = current.posterSrc || current.iconSrc;
-  const second = current.iconSrc && current.iconSrc !== image ? current.iconSrc : "";
   const meta = [current.event, current.teamName].filter(Boolean).join(" | ");
+  const go = (step: number) => setIndex((value) => (value + step + count) % count);
+  const tilt = (event: React.PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty("--mx", String((event.clientX - box.left) / box.width - .5));
+    event.currentTarget.style.setProperty("--my", String((event.clientY - box.top) / box.height - .5));
+  };
   return (
-    <section className="pf-showcase" aria-label="ผลงานเด่น">
-      <div className="pf-feature-blob" aria-hidden="true" />
-      <figure className="pf-sticker pf-sticker--main" key={`main-${current.id}`}>
-        {image ? <img src={image} alt={current.title} /> : <GraduationCap size={40} />}
-        {current.videoUrl ? <ProjectBannerVideo key={`${current.id}:${current.videoUrl}`} project={current} image={image} /> : null}
-        <i className="pf-tape" aria-hidden="true" />
-      </figure>
-      {second ? <figure className="pf-sticker pf-sticker--small" key={`small-${current.id}`} aria-hidden="true"><img src={second} alt="" /><i className="pf-tape" /></figure> : null}
-      <div className="pf-feature-copy" key={`copy-${current.id}`}>
+    <section className="pf-showcase pf-deck-wrap" aria-label="ผลงานเด่น" onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      <div className="pf-deck" onPointerMove={tilt} onPointerLeave={(event) => { event.currentTarget.style.setProperty("--mx", "0"); event.currentTarget.style.setProperty("--my", "0"); }}>
+        {deck.map((game, gameIndex) => {
+          const position = (gameIndex - index + count) % count;
+          const art = game.posterSrc || game.iconSrc;
+          return (
+            <button
+              type="button"
+              key={game.id}
+              className="pf-card"
+              data-front={position === 0 ? "true" : undefined}
+              style={{ "--pos": position, "--n": count } as React.CSSProperties}
+              tabIndex={position === 0 ? 0 : -1}
+              aria-label={position === 0 ? `เปิดดูผลงาน ${game.title}` : `เลือก ${game.title}`}
+              onClick={() => (position === 0 ? onDetails(game.id) : setIndex(gameIndex))}
+            >
+              <span className="pf-card-art">{art ? <img src={art} alt="" draggable={false} /> : <GraduationCap size={40} />}</span>
+              <span className="pf-card-top"><b>HAMSTER HUB</b><i>No.{String(gameIndex + 1).padStart(2, "0")}</i></span>
+              <span className="pf-card-foot"><strong>{game.title}</strong><small>{game.role || "ผู้สร้างผลงาน"}</small></span>
+              <span className="pf-card-shine" aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+      <div className="pf-deck-info" key={current.id} data-hamster-shy>
         <span>{current.role || "ผู้สร้างผลงาน"}</span>
         <h2>{current.title}</h2>
         {meta ? <p>{meta}</p> : null}
-        <button type="button" className="pf-pill pf-pill--ink" onClick={() => onDetails(current.id)}>เปิดดูผลงานนี้</button>
-      </div>
-      {games.length > 1 ? (
-        <div className="pf-showcase-thumbs" role="group" aria-label={`เลือกผลงานเด่น จาก ${games.length} ชิ้น`}>
-          {games.slice(0, 6).map((game, gameIndex) => (
-            <button type="button" key={game.id} aria-pressed={gameIndex === index} aria-label={game.title} title={game.title} style={{ "--tilt": `${TILTS[gameIndex % TILTS.length]}deg` } as React.CSSProperties} onClick={() => setIndex(gameIndex)}>
-              {game.iconSrc || game.posterSrc ? <img src={game.iconSrc || game.posterSrc} alt="" /> : <span>{game.title.slice(0, 1)}</span>}
-            </button>
-          ))}
+        <div className="pf-deck-actions">
+          <button type="button" className="pf-pill pf-pill--ink" onClick={() => onDetails(current.id)}>เปิดดูผลงานนี้</button>
+          {count > 1 ? (
+            <div className="pf-deck-nav" role="group" aria-label={`ผลงานชิ้นที่ ${index + 1} จาก ${count} ชิ้น`}>
+              <button type="button" aria-label="ผลงานก่อนหน้า" onClick={() => go(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
+              <span aria-hidden="true">{index + 1}/{count}</span>
+              <button type="button" aria-label="ผลงานถัดไป" onClick={() => go(1)}><ChevronRight size={18} aria-hidden="true" /></button>
+            </div>
+          ) : null}
         </div>
-      ) : null}
+      </div>
     </section>
   );
 }
@@ -997,6 +1028,39 @@ function WorksPanel({ games, onDetails, uploadSlot, readOnly = false }: { games:
 
 /* ───────────────────────── Skills ───────────────────────── */
 
+/* Engines, languages and art tools, found by name in each work's description and in "กำลังทำ".
+   The profile data has no tools field yet, so this reads what the student already wrote. */
+type ToolInfo = { name: string; kind: string; mark: string; color: string; pattern: RegExp };
+const TOOLS: ToolInfo[] = [
+  { name: "Unity", kind: "โปรแกรมสร้างเกม", mark: "U", color: "#1D1712", pattern: /\bunity\b/i },
+  { name: "Godot", kind: "โปรแกรมสร้างเกม", mark: "Gd", color: "#478CBF", pattern: /\bgodot\b/i },
+  { name: "Unreal Engine", kind: "โปรแกรมสร้างเกม", mark: "UE", color: "#2B2B2B", pattern: /\bunreal\b/i },
+  { name: "Roblox Studio", kind: "สร้างเกมใน Roblox", mark: "R", color: "#E2231A", pattern: /\broblox\b/i },
+  { name: "GDevelop", kind: "สร้างเกมแบบลากวาง", mark: "GD", color: "#8E4FE0", pattern: /\bgdevelop\b/i },
+  { name: "Construct", kind: "สร้างเกมแบบลากวาง", mark: "C3", color: "#00A3E0", pattern: /\bconstruct\s*3?\b/i },
+  { name: "Scratch", kind: "เขียนโค้ดแบบต่อบล็อก", mark: "S", color: "#F7A020", pattern: /\bscratch\b/i },
+  { name: "C#", kind: "ภาษาเขียนโค้ด", mark: "C#", color: "#6A40A9", pattern: /(^|[^a-z])c#/i },
+  { name: "C++", kind: "ภาษาเขียนโค้ด", mark: "C++", color: "#00599C", pattern: /(^|[^a-z])c\+\+/i },
+  { name: "GDScript", kind: "ภาษาเขียนโค้ดของ Godot", mark: "GS", color: "#355570", pattern: /\bgdscript\b/i },
+  { name: "Lua", kind: "ภาษาเขียนโค้ด", mark: "Lua", color: "#000080", pattern: /\blua\b/i },
+  { name: "Python", kind: "ภาษาเขียนโค้ด", mark: "Py", color: "#3776AB", pattern: /\bpython\b/i },
+  { name: "JavaScript", kind: "ภาษาเขียนโค้ด", mark: "JS", color: "#C9A600", pattern: /\b(javascript|typescript)\b/i },
+  { name: "Blender", kind: "ปั้นโมเดล 3 มิติ", mark: "B", color: "#E87D0D", pattern: /\bblender\b/i },
+  { name: "Aseprite", kind: "วาดภาพพิกเซล", mark: "A", color: "#7D929E", pattern: /\baseprite\b/i },
+  { name: "Figma", kind: "ออกแบบหน้าจอ", mark: "F", color: "#A259FF", pattern: /\bfigma\b/i },
+];
+type ToolUse = ToolInfo & { works: number; now: boolean };
+
+function findTools(games: MemberGameAppearance[], nowBuilding?: string): ToolUse[] {
+  return TOOLS.map((tool) => ({
+    ...tool,
+    works: games.filter((game) => tool.pattern.test(`${game.title} ${game.description || ""}`)).length,
+    now: Boolean(nowBuilding && tool.pattern.test(nowBuilding)),
+  }))
+    .filter((tool) => tool.works || tool.now)
+    .sort((a, b) => b.works - a.works || Number(b.now) - Number(a.now));
+}
+
 const SCORE_LABELS: Array<[keyof NonNullable<AggregateMember["learnerScores"]>, string]> = [
   ["creative", "ไอเดีย"],
   ["power", "ทำจนเสร็จ"],
@@ -1005,20 +1069,34 @@ const SCORE_LABELS: Array<[keyof NonNullable<AggregateMember["learnerScores"]>, 
   ["empathy", "ทำงานเป็นทีม"],
 ];
 
-function SkillsSection({ scores, roles, nowBuilding }: { scores?: AggregateMember["learnerScores"]; roles: string[]; nowBuilding?: string }) {
+function SkillsSection({ scores, roles, nowBuilding, tools = [] }: { scores?: AggregateMember["learnerScores"]; roles: string[]; nowBuilding?: string; tools?: ToolUse[] }) {
   const bars = SCORE_LABELS
     .map(([key, label]) => ({ label, value: Number(scores?.[key]) }))
     .filter((bar) => Number.isFinite(bar.value) && bar.value > 0)
     .sort((a, b) => b.value - a.value);
   const top = Math.max(0, ...bars.map((bar) => bar.value));
   const scale = top <= 5 ? 5 : top <= 10 ? 10 : 100;
-  if (!bars.length && roles.length <= 4 && !nowBuilding) return null;
+  if (!bars.length && roles.length <= 4 && !nowBuilding && !tools.length) return null;
   return (
     <section id="pf-skills" className="pf-section" aria-labelledby="pf-skills-title">
       <div className="pf-section-head">
         <h2 id="pf-skills-title" className="pf-section-title">เก่งอะไร {bars.length ? <small>คะแนนจากโค้ช</small> : null}</h2>
         {nowBuilding ? <p className="pf-now"><span>กำลังทำ</span>{nowBuilding}</p> : null}
       </div>
+      {tools.length ? (
+        <div className="pf-tools">
+          <h3>ทำเกมด้วย</h3>
+          <ul>
+            {tools.map((tool) => (
+              <li key={tool.name}>
+                <span className="pf-tool-mark" style={{ "--tool": tool.color } as React.CSSProperties} aria-hidden="true">{tool.mark}</span>
+                <span className="pf-tool-text"><b>{tool.name}</b><small>{tool.kind}</small></span>
+                <em>{tool.works ? `ใช้ใน ${tool.works} ผลงาน` : "กำลังใช้อยู่"}</em>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {roles.length > 4 ? <ul className="pf-tags" aria-label="บทบาทในผลงาน">{roles.map((role) => <li key={role}>{role}</li>)}</ul> : null}
       {bars.length ? (
         <>
@@ -1267,59 +1345,64 @@ function courseGains(row: EnrollmentRow, games: MemberGameAppearance[], member: 
   return gains;
 }
 
+const SKYLINE = [0.86, 1, 0.72, 0.94, 0.8, 0.98, 0.76];
+
+/**
+ * Courses as an editorial spread: the course pictures stand side by side like a skyline,
+ * cut along a wave, with thin line-art leaves drawn over them; the list sits below the wave.
+ */
 function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, onOpen, readOnly = false }: { games?: MemberGameAppearance[]; member?: AggregateMember; rows: EnrollmentRow[]; loading: boolean; failed: boolean; onRetry: () => void; onOpen: (id: string) => void; readOnly?: boolean }) {
-  const timelineRef = useRef<HTMLOListElement>(null);
-  const [scrollState, setScrollState] = useState({ left: false, right: false });
-  const updateScrollState = useCallback(() => {
-    const list = timelineRef.current;
-    if (!list) return;
-    const next = { left: list.scrollLeft > 1, right: list.scrollLeft + list.clientWidth < list.scrollWidth - 1 };
-    setScrollState((previous) => previous.left === next.left && previous.right === next.right ? previous : next);
-  }, []);
-
-  useEffect(() => {
-    const list = timelineRef.current;
-    if (!list) return;
-    updateScrollState();
-    const observer = new ResizeObserver(updateScrollState);
-    observer.observe(list);
-    if (list.firstElementChild) observer.observe(list.firstElementChild);
-    return () => observer.disconnect();
-  }, [rows, loading, failed, updateScrollState]);
-
-  const scrollCourses = (direction: -1 | 1) => {
-    const list = timelineRef.current;
-    if (!list) return;
-    const itemWidth = list.firstElementChild?.getBoundingClientRect().width || 173;
-    const step = itemWidth * Math.max(1, Math.floor(list.clientWidth / itemWidth) - 1);
-    list.scrollBy({ left: direction * step, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  };
+  const [hover, setHover] = useState("");
   const heading = readOnly ? "คอร์สที่เข้าร่วม" : "คอร์สของฉัน";
   if (loading) return <section id="pf-courses" className="pf-section" aria-busy="true"><h2 className="pf-section-title">{heading}</h2><p className="pf-muted-note">กำลังโหลดคอร์ส…</p></section>;
   if (failed) return <section id="pf-courses" className="pf-section"><h2 className="pf-section-title">{heading}</h2><p className="pf-muted-note" role="alert">โหลดคอร์สไม่สำเร็จ <button type="button" className="pf-text-button" onClick={onRetry}>ลองอีกครั้ง</button></p></section>;
   if (!rows.length) return null;
+  const pictured = rows.filter((row) => row.course?.image).slice(0, 7);
   return (
-    <section id="pf-courses" className="pf-section" aria-labelledby="pf-course-title">
-      <div className="pf-course-heading">
-        <h2 id="pf-course-title" className="pf-section-title">{heading}</h2>
-        {scrollState.left || scrollState.right ? <div className="pf-course-arrows" role="group" aria-label="เลื่อนรายการคอร์ส">
-          <button type="button" aria-label="เลื่อนคอร์สไปทางซ้าย" aria-controls="pf-course-list" disabled={!scrollState.left} onClick={() => scrollCourses(-1)}><ChevronLeft size={19} aria-hidden="true" /></button>
-          <button type="button" aria-label="เลื่อนคอร์สไปทางขวา" aria-controls="pf-course-list" disabled={!scrollState.right} onClick={() => scrollCourses(1)}><ChevronRight size={19} aria-hidden="true" /></button>
-        </div> : null}
+    <section id="pf-courses" className="pf-section pf-courses" aria-labelledby="pf-course-title">
+      <div className="pf-section-head">
+        <h2 id="pf-course-title" className="pf-section-title">{heading} <small>{rows.length} คอร์ส</small></h2>
       </div>
-      <ol className="pf-timeline" id="pf-course-list" ref={timelineRef} onScroll={updateScrollState} tabIndex={0} aria-labelledby="pf-course-title">
-        {rows.map((row) => {
+      {pictured.length ? (
+        <div className="pf-skyline" aria-hidden="true">
+          <svg width="0" height="0" className="pf-skyline-defs"><clipPath id="pf-wave" clipPathUnits="objectBoundingBox"><path d="M0,0 H1 V0.58 C0.86,0.9 0.7,0.62 0.52,0.8 C0.36,0.96 0.2,0.74 0,0.96 Z" /></clipPath></svg>
+          <div className="pf-skyline-row">
+            {pictured.map((row, index) => (
+              <button type="button" tabIndex={-1} key={row.id} className={hover === row.id ? "is-on" : undefined} style={{ "--h": SKYLINE[index % SKYLINE.length], "--i": index } as React.CSSProperties} onMouseEnter={() => setHover(row.id)} onMouseLeave={() => setHover("")} onClick={() => onOpen(row.id)}>
+                <img src={row.course?.image} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+          <svg className="pf-leaves" viewBox="0 0 1000 420" preserveAspectRatio="none">
+            <path d="M-20,330 C160,250 300,380 470,300 S760,120 1020,190" />
+            <path d="M-20,372 C190,300 340,410 520,346 S820,190 1020,250" />
+            <path d="M110,300 C130,200 210,130 300,110 C280,200 220,270 110,300 Z" />
+            <path d="M300,110 C250,170 190,240 110,300" />
+            <path d="M640,250 C660,150 740,70 840,50 C820,150 750,220 640,250 Z" />
+            <path d="M840,50 C780,120 710,190 640,250" />
+            <path d="M880,300 C930,240 990,230 1030,250 C990,300 930,320 880,300 Z" />
+          </svg>
+        </div>
+      ) : null}
+      <ol className="pf-course-list" id="pf-course-list" aria-labelledby="pf-course-title">
+        {rows.map((row, index) => {
           const pay = paymentOf(row);
           const gains = courseGains(row, games, member, readOnly);
           return (
-            <li className="pf-timeline-item" key={row.id}>
-              <span className="pf-course-logo">{row.course?.image ? <img src={row.course.image} alt="" /> : <GraduationCap size={26} />}</span>
-              <p className="pf-course-name">{row.course?.name || "คอร์ส HamsterHub"}</p>
-              {readOnly ? <p className="pf-course-price">{projectsForCourse(games, row).length} ผลงาน</p> : <p className="pf-course-price">{pay.partial ? `${Math.round(pay.paid).toLocaleString("en-US")} / ${baht(pay.total)}` : pay.total ? baht(pay.total) : "ฟรี"}</p>}
-              <p className="pf-course-date">{courseDates(row.course)}</p>
-              {gains.length ? <div className="pf-gains"><small>ได้จากคอร์สนี้</small><ul>{gains.map((gain) => <li key={gain}>{gain}</li>)}</ul></div> : null}
-              {!readOnly && pay.owes && row.actionHref ? <a className="pf-chip pf-chip--pay" href={row.actionHref}>ชำระเลย</a> : <button type="button" className="pf-chip" onClick={() => onOpen(row.id)}>รายละเอียด</button>}
-              {!readOnly && pay.owes && pay.nextDue ? <small className="pf-next-due">งวดถัดไป {pay.nextDue}</small> : null}
+            <li key={row.id} className={hover === row.id ? "is-on" : undefined} onMouseEnter={() => setHover(row.id)} onMouseLeave={() => setHover("")} style={{ "--i": index } as React.CSSProperties}>
+              <span className="pf-course-no" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              <div className="pf-course-main">
+                <h3>{row.course?.name || "คอร์ส HamsterHub"}</h3>
+                <p className="pf-course-meta">
+                  <span>{courseDates(row.course)}</span>
+                  {readOnly ? <span>{projectsForCourse(games, row).length} ผลงาน</span> : <span>{pay.partial ? `จ่ายแล้ว ${Math.round(pay.paid).toLocaleString("en-US")} จาก ${baht(pay.total)}` : pay.total ? baht(pay.total) : "เรียนฟรี"}</span>}
+                </p>
+                {gains.length ? <ul className="pf-course-gains" aria-label="ได้จากคอร์สนี้">{gains.map((gain) => <li key={gain}>ได้{gain}</li>)}</ul> : null}
+              </div>
+              <div className="pf-course-actions">
+                {!readOnly && pay.owes && row.actionHref ? <a className="pf-pill pf-pill--ink" href={row.actionHref}>ชำระค่าเรียน</a> : <button type="button" className="pf-pill pf-pill--line" onClick={() => onOpen(row.id)}>ดูรายละเอียดคอร์ส</button>}
+                {!readOnly && pay.owes && pay.nextDue ? <small>งวดถัดไป {pay.nextDue}</small> : null}
+              </div>
             </li>
           );
         })}
@@ -1705,7 +1788,8 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
   const certificateCount = Math.max(member.certificates?.length || 0, rows.filter((row) => row.certificate).length);
   const scores = readOnly ? undefined : member.learnerScores;
   const reports = readOnly ? [] : member.reports || [];
-  const hasSkills = Boolean(roleTags.length > 4 || member.profileCustomization?.nowBuilding || SCORE_LABELS.some(([key]) => Number(scores?.[key]) > 0));
+  const tools = findTools(games, member.profileCustomization?.nowBuilding);
+  const hasSkills = Boolean(tools.length || roleTags.length > 4 || member.profileCustomization?.nowBuilding || SCORE_LABELS.some(([key]) => Number(scores?.[key]) > 0));
   const hasReviews = reports.some((item) => item.report?.trim());
   const backdrop = shownLook.banner;
   const backdropMode = backdrop.mode === "image" && backdrop.imageUrl ? "image" : backdrop.mode === "color" ? "color" : "auto";
@@ -1767,7 +1851,7 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
         </section>
         <ProfileTabs active={profileTab} setActive={setProfileTab} tabs={([
           { id: "pf-works", label: `ผลงาน ${games.length}`, content: <WorksPanel games={games} onDetails={openProject} uploadSlot={upload} readOnly={readOnly} /> },
-          hasSkills ? { id: "pf-skills", label: "เก่งอะไร", content: <SkillsSection scores={scores} roles={roleTags} nowBuilding={member.profileCustomization?.nowBuilding} /> } : null,
+          hasSkills ? { id: "pf-skills", label: "เก่งอะไร", content: <SkillsSection scores={scores} roles={roleTags} nowBuilding={member.profileCustomization?.nowBuilding} tools={tools} /> } : null,
           hasReviews ? { id: "pf-reviews", label: "รีวิว", content: <ReviewsSection reports={reports} /> } : null,
           rows.length || coursesLoading || coursesFailed ? { id: "pf-courses", label: "คอร์ส", content: <CourseTimeline games={games} member={member} readOnly={readOnly} rows={rows} loading={coursesLoading} failed={coursesFailed} onRetry={retryCourses} onOpen={(id) => setView({ name: "course", id })} /> } : null,
         ] as Array<ProfileTab | null>).filter((tab): tab is ProfileTab => Boolean(tab))} />
