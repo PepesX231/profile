@@ -28,9 +28,15 @@ export const DEMO_MEMBER: AggregateMember = {
     game(3, "Maze Runner", "Port Express"),
     game(4, "Pixel Pets", "Final Dojo"),
   ],
-  reports: [], certificates: [], projectsCount: 4, visitsCount: 0, questsCount: 0,
+  reports: [
+    { id: "rep-1", courseId: "615752", eventName: "Final Dojo", evaluatedAt: "2026-11-20T00:00:00.000Z", report: "แก้บั๊กเองได้ คิดระบบเกมเป็นขั้นตอน เพื่อนในทีมพึ่งพาได้ ช่วงท้ายค่ายช่วยเพื่อนต่อฉากจนเสร็จทันเวลา" },
+    { id: "rep-2", courseId: "615757", eventName: "AI Kickoff", evaluatedAt: "2026-10-02T00:00:00.000Z", report: "กล้าถามและลองเอง ใช้ AI ช่วยคิดไอเดียเกมได้เร็ว นำเสนอผลงานหน้าห้องได้ชัด" },
+  ],
+  certificates: [{ id: "cert-1", courseId: "615752", eventName: "Final Dojo", fileUrl: "/mock/certificate.svg", issuedAt: "2026-11-20T00:00:00.000Z" }],
+  projectsCount: 4, visitsCount: 0, questsCount: 0,
   invitedCount: 4, referralCode: "DEMO", coins: 88, rank: "Member", override: null,
-  profileCustomization: { website: "" },
+  learnerScores: { spirit: 9, power: 7, creative: 8, empathy: 6, communicate: 7 },
+  profileCustomization: { website: "", nowBuilding: "เกมเล่นพร้อมกัน 4 คน บน Unity", crestTone: "orange", banner: { mode: "auto" } },
 };
 
 export const ENROLLMENTS = COURSES.map((c, i) => ({

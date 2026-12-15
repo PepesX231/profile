@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
@@ -26,6 +26,7 @@ import {
   LogOut,
   Minimize2,
   MoreVertical,
+  Paintbrush,
   Pause,
   Pencil,
   Play,
@@ -37,7 +38,7 @@ import {
 } from "lucide-react";
 import Navbar from "@/app/components/Navbar";
 import { SubmitProjectPanel } from "@/app/go/components/studio-profile/SubmitProjectPanel";
-import { publicProfileHeadline, type AggregateMember, type MemberGameAppearance } from "@/app/go/lib/members";
+import { publicProfileHeadline, type AggregateMember, type MemberGameAppearance, type ProfileCustomization } from "@/app/go/lib/members";
 import { useAuth } from "@/context/AuthContext";
 import { useUnifiedAuth } from "@/context/UnifiedAuthContext";
 import { GRADE_LEVEL_OPTIONS } from "@/lib/gradeLevel";
@@ -240,6 +241,531 @@ function ProjectBanner({ projects, onDetails, uploadSlot }: { projects: MemberGa
   );
 }
 
+/* ───────────────────────── Hero: lanyard badge + ASCII hamsters ───────────────────────── */
+
+type Tone = NonNullable<ProfileCustomization["crestTone"]>;
+type Look = { tone: Tone; banner: NonNullable<ProfileCustomization["banner"]> };
+const TONES: Record<Tone, { label: string; bg: string; ink: string }> = {
+  orange: { label: "ส้ม", bg: "#FF7A1A", ink: "#FFFFFF" },
+  lime: { label: "เขียว", bg: "#B5D334", ink: "#1D1712" },
+  blue: { label: "ฟ้า", bg: "#3894FF", ink: "#FFFFFF" },
+  gold: { label: "ทอง", bg: "#FFB81C", ink: "#1D1712" },
+};
+const BACKDROPS: Array<{ label: string; banner: Look["banner"] }> = [
+  { label: "แฮมสเตอร์", banner: { mode: "auto" } },
+  { label: "พีช", banner: { mode: "color", color: "#FFE3C2" } },
+  { label: "มิ้นต์", banner: { mode: "color", color: "#DDF3E8" } },
+  { label: "ฟ้า", banner: { mode: "color", color: "#E1EEFB" } },
+  { label: "ม่วง", banner: { mode: "color", color: "#ECEAFD" } },
+];
+const ROLE_TAGS: Record<string, string> = { developer: "สายเขียนโค้ด", programmer: "สายเขียนโค้ด", designer: "สายออกแบบ", artist: "สายวาด", "game designer": "สายออกแบบเกม" };
+
+function lookOf(custom?: ProfileCustomization): Look {
+  const tone = custom?.crestTone && custom.crestTone in TONES ? custom.crestTone : "orange";
+  return { tone, banner: custom?.banner?.mode ? custom.banner : { mode: "auto" } };
+}
+
+/** Name badge on a lanyard. Drag it sideways and it swings back; still for reduced motion. */
+function LanyardBadge({ nick, name, avatar, tag, footer, tone }: { nick: string; name: string; avatar: string; tag: string; footer: string; tone: Tone }) {
+  const pivotRef = useRef<HTMLDivElement>(null);
+  const rigRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const pivot = pivotRef.current;
+    const rig = rigRef.current;
+    const card = cardRef.current;
+    if (!pivot || !rig || !card) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let angle = motion.matches ? 0 : 0.16;
+    let speed = 0;
+    let dragging = false;
+    let visible = true;
+    let frame = 0;
+    const paint = () => {
+      rig.style.transform = `rotate(${angle}rad)`;
+      card.style.transform = `rotate(${Math.max(-0.3, Math.min(0.3, -speed * 2.2))}rad)`;
+    };
+    const tick = () => {
+      frame = 0;
+      if (!dragging) {
+        speed = Math.max(-0.07, Math.min(0.07, (speed - angle * 0.012) * 0.982));
+        angle += speed;
+        // Never swing over the top: bounce softly at the limits.
+        if (Math.abs(angle) > 1.15) { angle = Math.sign(angle) * 1.15; speed *= -0.4; }
+      }
+      paint();
+      const settled = !dragging && Math.abs(angle) < 0.0004 && Math.abs(speed) < 0.0004;
+      if (!settled && visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(tick);
+    };
+    const start = () => { if (!frame && !motion.matches) frame = requestAnimationFrame(tick); };
+    const pointerAngle = (event: PointerEvent) => {
+      const box = pivot.getBoundingClientRect();
+      return Math.max(-1.1, Math.min(1.1, Math.atan2(-(event.clientX - box.left), Math.max(event.clientY - box.top, 24))));
+    };
+    const down = (event: PointerEvent) => {
+      if (motion.matches) return;
+      dragging = true;
+      card.setPointerCapture(event.pointerId);
+      card.dataset.dragging = "true";
+      start();
+    };
+    const move = (event: PointerEvent) => {
+      if (!dragging) return;
+      const next = pointerAngle(event);
+      speed = next - angle;
+      angle = next;
+    };
+    const up = () => { dragging = false; delete card.dataset.dragging; start(); };
+    const onMotion = () => { if (motion.matches) { angle = 0; speed = 0; paint(); } else start(); };
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) start(); });
+    observer.observe(card);
+    card.addEventListener("pointerdown", down);
+    card.addEventListener("pointermove", move);
+    card.addEventListener("pointerup", up);
+    card.addEventListener("pointercancel", up);
+    document.addEventListener("visibilitychange", start);
+    motion.addEventListener("change", onMotion);
+    paint();
+    start();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      card.removeEventListener("pointerdown", down);
+      card.removeEventListener("pointermove", move);
+      card.removeEventListener("pointerup", up);
+      card.removeEventListener("pointercancel", up);
+      document.removeEventListener("visibilitychange", start);
+      motion.removeEventListener("change", onMotion);
+    };
+  }, []);
+
+  return (
+    <div className="pf-lanyard" ref={pivotRef} aria-hidden="true">
+      <div className="pf-lanyard-rig" ref={rigRef}>
+        <div className="pf-lanyard-strap"><span>HAMSTER HUB</span><span>HAMSTER HUB</span></div>
+        <div className="pf-badge" ref={cardRef} style={{ "--badge-bg": TONES[tone].bg, "--badge-ink": TONES[tone].ink } as React.CSSProperties}>
+          <i className="pf-badge-slot" />
+          <div className="pf-badge-top"><b>HAMSTER HUB</b><span>{tag}</span></div>
+          <div className="pf-badge-photo">{avatar ? <img src={avatar} alt="" draggable={false} /> : <UserRound size={46} />}</div>
+          <strong className="pf-badge-nick">{nick}</strong>
+          <span className="pf-badge-name">{name}</span>
+          <div className="pf-badge-foot">{footer}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* Side-view pixel hamster, facing right. K outline, O fur, T darker fur, W belly, L cheek, P pink, E eye. */
+const HAMSTER_BODY = [
+  "...........KK..KK...",
+  "..........KPPKKPPK..",
+  "......KKKKOOOOOOOK..",
+  "....KKOOOOOOOOOOOOK.",
+  "...KOOOOOOOOOOOOEOK.",
+  "..KOOOOOOOOOOOOOLLLP",
+  ".KOOOOOOOOOOOWWLLLK.",
+  ".KTOOOOOOOOWWWWWWK..",
+  "KTTOOOOOOWWWWWWWWK..",
+  ".KTOOOOOWWWWWWWWK...",
+  "..KKOOOWWWWWWWKK....",
+  "...KKKKKKKKKKKK.....",
+];
+const HAMSTER_FEET = ["....PP.......PP.....", ".....PP.....PP......"];
+const HAMSTER_INK: Record<string, [string, string]> = {
+  K: ["#5A2E14", "#8A4A24"],
+  O: ["#F2A65E", "#D9853C"],
+  T: ["#E08A45", "#C06A2A"],
+  W: ["#FFF3E3", "#EBD3B5"],
+  L: ["#FFB79E", "#F08F72"],
+  P: ["#F7A1B5", "#D9738C"],
+  E: ["#1D1712", "#1D1712"],
+};
+const HAMSTER_LETTERS = "HAMSTERHUB#%&@*+=";
+
+/** Pre-draw one sprite: 2 walk frames x 2 facings, letters on pixel tiles. */
+function paintHamster(cell: number, frame: number, flip: boolean, ratio: number) {
+  const rows = [...HAMSTER_BODY, HAMSTER_FEET[frame]];
+  const sprite = document.createElement("canvas");
+  sprite.width = Math.ceil(20 * cell * ratio);
+  sprite.height = Math.ceil(rows.length * cell * ratio);
+  const context = sprite.getContext("2d");
+  if (!context) return sprite;
+  context.scale(ratio, ratio);
+  context.font = `700 ${Math.max(6, cell - 3)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  rows.forEach((row, rowIndex) => {
+    [...row].forEach((tile, column) => {
+      const ink = HAMSTER_INK[tile];
+      if (!ink) return;
+      const left = (flip ? 19 - column : column) * cell;
+      context.fillStyle = ink[0];
+      context.fillRect(left, rowIndex * cell, cell, cell);
+      if (cell >= 8 && tile !== "E" && tile !== "K") {
+        context.fillStyle = ink[1];
+        context.fillText(HAMSTER_LETTERS[(rowIndex * 7 + column * 3) % HAMSTER_LETTERS.length], left + cell / 2, rowIndex * cell + cell / 2 + .5);
+      }
+    });
+  });
+  // a tiny white glint so the eye reads as an eye
+  const eye = (flip ? 3 : 16) * cell;
+  context.fillStyle = "#fff";
+  context.fillRect(eye + (flip ? cell * .5 : cell * .15), 4 * cell + cell * .15, cell * .35, cell * .35);
+  return sprite;
+}
+
+type Hamster = { x: number; y: number; heading: number; speed: number; rest: number; step: number; flee: number };
+
+/**
+ * Pixel hamsters that wander the whole backdrop on their own: they stroll, stop to sniff, turn,
+ * run off when the pointer comes close, and steer around elements marked data-hamster-shy.
+ * One canvas; pauses off screen, when the tab is hidden, and for reduced motion.
+ */
+function AsciiHamsters() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const stage = canvas?.parentElement;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !stage || !context) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let width = 0;
+    let height = 0;
+    let cell = 8;
+    let sprites: HTMLCanvasElement[] = [];
+    let shy: DOMRect[] = [];
+    let herd: Hamster[] = [];
+    let frame = 0;
+    let visible = true;
+    let tick = 0;
+    let pointer = { x: -999, y: -999 };
+    const size = () => ({ w: 20 * cell, h: 13 * cell });
+    const blocked = (x: number, y: number) => {
+      const { w, h } = size();
+      if (x < 0 || y < 0 || x + w > width || y + h > height) return true;
+      return shy.some((box) => x < box.right && x + w > box.left && y < box.bottom && y + h > box.top);
+    };
+    const measure = () => {
+      const origin = stage.getBoundingClientRect();
+      shy = [...stage.querySelectorAll<HTMLElement>("[data-hamster-shy]")].map((element) => {
+        const box = element.getBoundingClientRect();
+        return new DOMRect(box.left - origin.left - 12, box.top - origin.top - 12, box.width + 24, box.height + 24);
+      });
+    };
+    const spawn = (count: number) => {
+      herd = [];
+      for (let tries = 0; herd.length < count && tries < 400; tries += 1) {
+        const x = Math.random() * width;
+        const y = Math.random() * height;
+        if (!blocked(x, y)) herd.push({ x, y, heading: Math.random() < .5 ? 0 : Math.PI, speed: 0, rest: Math.random() * 90, step: 0, flee: 0 });
+      }
+    };
+    const draw = () => {
+      context.clearRect(0, 0, width, height);
+      for (const hamster of herd) {
+        const facingLeft = Math.cos(hamster.heading) < 0;
+        const walking = hamster.speed > 0.05;
+        const sprite = sprites[(walking ? Math.floor(hamster.step) % 2 : 0) * 2 + (facingLeft ? 1 : 0)];
+        const bob = walking ? Math.abs(Math.sin(hamster.step * Math.PI)) * cell * .4 : Math.sin(tick / 6) * cell * .12;
+        context.drawImage(sprite, Math.round(hamster.x), Math.round(hamster.y - bob), 20 * cell, 13 * cell);
+      }
+    };
+    const move = (hamster: Hamster) => {
+      const { w, h } = size();
+      const dx = hamster.x + w / 2 - pointer.x;
+      const dy = hamster.y + h / 2 - pointer.y;
+      if (dx * dx + dy * dy < 150 * 150) { hamster.heading = Math.atan2(dy, dx) + (Math.random() - .5) * .6; hamster.flee = 50; hamster.rest = 0; }
+      if (hamster.rest > 0) { hamster.rest -= 1; hamster.speed *= .8; return; }
+      const target = hamster.flee > 0 ? 3.2 : 0.9;
+      if (hamster.flee > 0) hamster.flee -= 1;
+      hamster.speed += (target - hamster.speed) * .08;
+      hamster.heading += (Math.random() - .5) * .16;
+      // mostly sideways: hamsters scurry, they don't fly
+      hamster.heading = Math.atan2(Math.sin(hamster.heading) * .55, Math.cos(hamster.heading));
+      const nx = hamster.x + Math.cos(hamster.heading) * hamster.speed;
+      const ny = hamster.y + Math.sin(hamster.heading) * hamster.speed;
+      if (blocked(nx, ny)) {
+        hamster.heading += Math.PI * (.6 + Math.random() * .8);
+        hamster.speed *= .4;
+        if (blocked(hamster.x, hamster.y)) { hamster.x = Math.min(Math.max(hamster.x, 0), width - w); hamster.y = Math.min(Math.max(hamster.y + 2, 0), height - h); }
+        return;
+      }
+      hamster.x = nx;
+      hamster.y = ny;
+      hamster.step += hamster.speed * .09;
+      if (hamster.flee <= 0 && Math.random() < .006) hamster.rest = 40 + Math.random() * 120;
+    };
+    const step = () => {
+      frame = 0;
+      tick += 1;
+      if (tick % 45 === 0) measure();
+      herd.forEach(move);
+      draw();
+      if (visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(step);
+    };
+    const start = () => { if (!frame && !motion.matches && visible && !document.hidden) frame = requestAnimationFrame(step); };
+    const resize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      width = stage.clientWidth;
+      height = stage.clientHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.imageSmoothingEnabled = false;
+      const nextCell = width < 560 ? 5 : 8;
+      if (nextCell !== cell || !sprites.length) {
+        cell = nextCell;
+        sprites = [paintHamster(cell, 0, false, ratio), paintHamster(cell, 0, true, ratio), paintHamster(cell, 1, false, ratio), paintHamster(cell, 1, true, ratio)];
+      }
+      measure();
+      if (!herd.length || herd.some((hamster) => blocked(hamster.x, hamster.y))) spawn(width < 560 ? 2 : 4);
+      draw();
+    };
+    const onPointer = (event: PointerEvent) => {
+      const origin = stage.getBoundingClientRect();
+      pointer = { x: event.clientX - origin.left, y: event.clientY - origin.top };
+    };
+    const onLeave = () => { pointer = { x: -999, y: -999 }; };
+    const sizeObserver = new ResizeObserver(resize);
+    sizeObserver.observe(stage);
+    const viewObserver = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; start(); });
+    viewObserver.observe(canvas);
+    stage.addEventListener("pointermove", onPointer, { passive: true });
+    stage.addEventListener("pointerleave", onLeave);
+    document.addEventListener("visibilitychange", start);
+    motion.addEventListener("change", start);
+    resize();
+    start();
+    return () => {
+      cancelAnimationFrame(frame);
+      sizeObserver.disconnect();
+      viewObserver.disconnect();
+      stage.removeEventListener("pointermove", onPointer);
+      stage.removeEventListener("pointerleave", onLeave);
+      document.removeEventListener("visibilitychange", start);
+      motion.removeEventListener("change", start);
+    };
+  }, []);
+  return <canvas className="pf-hamsters" ref={canvasRef} aria-hidden="true" />;
+}
+
+/** "แต่งโปรไฟล์": badge colour + backdrop, previewed live, saved together. */
+function LookPicker({ value, onPreview, onSave }: { value: Look; onPreview: (look: Look | null) => void; onSave: (look: Look) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [saving, setSaving] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const pick = (next: Look) => { setDraft(next); onPreview(next); };
+  const close = useCallback(() => { setOpen(false); onPreview(null); }, [onPreview]);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: MouseEvent) => { if (!boxRef.current?.contains(event.target as Node)) close(); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") close(); };
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("mousedown", outside); document.removeEventListener("keydown", escape); };
+  }, [open, close]);
+  const sameBackdrop = (banner: Look["banner"]) => banner.mode === draft.banner.mode && (banner.mode !== "color" || banner.color === draft.banner.color);
+  return (
+    <div className="pf-look" ref={boxRef}>
+      <button type="button" className="pf-pill pf-pill--line" aria-expanded={open} onClick={() => { if (open) close(); else { setDraft(value); setOpen(true); } }}><Paintbrush size={15} aria-hidden="true" />แต่งโปรไฟล์</button>
+      {open ? (
+        <div className="pf-look-panel" role="dialog" aria-label="แต่งโปรไฟล์">
+          <p className="pf-look-label">สีบัตร</p>
+          <div className="pf-look-row">
+            {(Object.keys(TONES) as Tone[]).map((tone) => (
+              <button type="button" key={tone} className="pf-look-swatch" aria-pressed={draft.tone === tone} aria-label={`บัตรสี${TONES[tone].label}`} style={{ background: TONES[tone].bg }} onClick={() => pick({ ...draft, tone })} />
+            ))}
+          </div>
+          <p className="pf-look-label">พื้นหลัง</p>
+          <div className="pf-look-row">
+            {BACKDROPS.map((option) => (
+              <button type="button" key={option.label} className="pf-look-backdrop" aria-pressed={sameBackdrop(option.banner)} onClick={() => pick({ ...draft, banner: option.banner })}>
+                <i style={{ background: option.banner.mode === "color" ? option.banner.color : undefined }} data-auto={option.banner.mode === "auto" ? "true" : undefined} />{option.label}
+              </button>
+            ))}
+          </div>
+          {value.banner.mode === "image" ? <p className="pf-look-note">ตอนนี้ใช้รูปเป็นพื้นหลังอยู่ ถ้าเลือกแบบอื่นรูปจะถูกแทน</p> : null}
+          <div className="pf-look-actions">
+            <button type="button" className="pf-text-button" onClick={close} disabled={saving}>ยกเลิก</button>
+            <button type="button" className="pf-pill pf-pill--ink" disabled={saving} onClick={async () => { setSaving(true); const ok = await onSave(draft); setSaving(false); if (ok) { setOpen(false); onPreview(null); } }}>{saving ? "กำลังบันทึก…" : "บันทึก"}</button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ───────────────────────── Tabs (Fastwork-style: one panel at a time) ───────────────────────── */
+
+type ProfileTab = { id: string; label: string; content: ReactNode };
+
+function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: string; setActive: (id: string) => void }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const current = tabs.find((tab) => tab.id === active) ?? tabs[0];
+  if (!current) return null;
+  const move = (step: number) => {
+    const index = tabs.findIndex((tab) => tab.id === current.id);
+    const next = tabs[(index + step + tabs.length) % tabs.length];
+    setActive(next.id);
+    listRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${next.id}"]`)?.focus();
+  };
+  return (
+    <div className="pf-tabset">
+      <div className="pf-tabs">
+        <div className="pf-tabs-inner" role="tablist" aria-label="ส่วนของโปรไฟล์" ref={listRef} onKeyDown={(event) => {
+          if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
+          if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
+        }}>
+          {tabs.map((tab) => (
+            <button type="button" role="tab" key={tab.id} id={`${tab.id}-tab`} data-tab={tab.id} aria-selected={tab.id === current.id} aria-controls={`${tab.id}-panel`} tabIndex={tab.id === current.id ? 0 : -1} onClick={() => setActive(tab.id)}>{tab.label}</button>
+          ))}
+        </div>
+      </div>
+      <div className="pf-tabpanel" data-hamster-shy role="tabpanel" id={`${current.id}-panel`} aria-labelledby={`${current.id}-tab`} key={current.id}>
+        {current.content}
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Works ───────────────────────── */
+
+const TILTS = [-4, 3, -2, 4, -3, 2];
+
+/** Hero, right side: the chosen work on an orange blob, pinned like stickers; small tilted thumbs pick another. */
+function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { games: MemberGameAppearance[]; onDetails: (id: string) => void; uploadSlot?: ReactNode; readOnly?: boolean }) {
+  const [index, setIndex] = useState(0);
+  const current = games[Math.min(index, Math.max(games.length - 1, 0))];
+  if (!current) {
+    return readOnly ? null : (
+      <section className="pf-showcase is-empty" aria-label="ผลงานเด่น">
+        <div className="pf-feature-blob" aria-hidden="true" />
+        <div className="pf-showcase-empty"><p>ยังไม่มีผลงาน<br />อัปโหลดชิ้นแรกได้เลย เพื่อนและครูจะเห็นตรงนี้</p>{uploadSlot}</div>
+      </section>
+    );
+  }
+  const image = current.posterSrc || current.iconSrc;
+  const second = current.iconSrc && current.iconSrc !== image ? current.iconSrc : "";
+  const meta = [current.event, current.teamName].filter(Boolean).join(" | ");
+  return (
+    <section className="pf-showcase" aria-label="ผลงานเด่น">
+      <div className="pf-feature-blob" aria-hidden="true" />
+      <figure className="pf-sticker pf-sticker--main">
+        {image ? <img src={image} alt={current.title} /> : <GraduationCap size={40} />}
+        {current.videoUrl ? <ProjectBannerVideo key={`${current.id}:${current.videoUrl}`} project={current} image={image} /> : null}
+        <i className="pf-tape" aria-hidden="true" />
+      </figure>
+      {second ? <figure className="pf-sticker pf-sticker--small" aria-hidden="true"><img src={second} alt="" /><i className="pf-tape" /></figure> : null}
+      <div className="pf-feature-copy">
+        <span>{current.role || "ผู้สร้างผลงาน"}</span>
+        <h2>{current.title}</h2>
+        {meta ? <p>{meta}</p> : null}
+        <button type="button" className="pf-pill pf-pill--ink" onClick={() => onDetails(current.id)}>เปิดดูผลงานนี้</button>
+      </div>
+      {games.length > 1 ? (
+        <div className="pf-showcase-thumbs" role="group" aria-label={`เลือกผลงานเด่น จาก ${games.length} ชิ้น`}>
+          {games.slice(0, 6).map((game, gameIndex) => (
+            <button type="button" key={game.id} aria-pressed={gameIndex === index} aria-label={game.title} title={game.title} style={{ "--tilt": `${TILTS[gameIndex % TILTS.length]}deg` } as React.CSSProperties} onClick={() => setIndex(gameIndex)}>
+              {game.iconSrc || game.posterSrc ? <img src={game.iconSrc || game.posterSrc} alt="" /> : <span>{game.title.slice(0, 1)}</span>}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** "ผลงาน" tab: every work as a pinned card. */
+function WorksPanel({ games, onDetails, uploadSlot, readOnly = false }: { games: MemberGameAppearance[]; onDetails: (id: string) => void; uploadSlot?: ReactNode; readOnly?: boolean }) {
+  return (
+    <section className="pf-section" aria-labelledby="pf-works-title">
+      <div className="pf-section-head">
+        <h2 id="pf-works-title" className="pf-section-title">ผลงานทั้งหมด <small>{games.length} ชิ้น</small></h2>
+        {uploadSlot}
+      </div>
+      {games.length ? (
+        <ul className="pf-work-grid">
+          {games.map((game, gameIndex) => (
+            <li key={game.id} style={{ "--tilt": `${TILTS[gameIndex % TILTS.length] / 2}deg` } as React.CSSProperties}>
+              <button type="button" onClick={() => onDetails(game.id)}>
+                <span className="pf-work-cover">{game.posterSrc || game.iconSrc ? <img src={game.posterSrc || game.iconSrc} alt="" /> : null}<i className="pf-tape" aria-hidden="true" /></span>
+                <strong>{game.title}</strong>
+                <small>{[game.event, game.role].filter(Boolean).join(" | ")}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="pf-muted-note">{readOnly ? "ยังไม่มีผลงาน" : "ยังไม่มีผลงาน อัปโหลดชิ้นแรกได้จากปุ่มด้านบน"}</p>}
+    </section>
+  );
+}
+
+/* ───────────────────────── Skills ───────────────────────── */
+
+const SCORE_LABELS: Array<[keyof NonNullable<AggregateMember["learnerScores"]>, string]> = [
+  ["creative", "ความคิดสร้างสรรค์"],
+  ["power", "ลงมือทำจนเสร็จ"],
+  ["spirit", "ไม่ยอมแพ้"],
+  ["communicate", "การสื่อสาร"],
+  ["empathy", "เข้าใจเพื่อนร่วมทีม"],
+];
+
+function SkillsSection({ scores, roles, nowBuilding }: { scores?: AggregateMember["learnerScores"]; roles: string[]; nowBuilding?: string }) {
+  const bars = SCORE_LABELS
+    .map(([key, label]) => ({ label, value: Number(scores?.[key]) }))
+    .filter((bar) => Number.isFinite(bar.value) && bar.value > 0);
+  const top = Math.max(0, ...bars.map((bar) => bar.value));
+  const scale = top <= 5 ? 5 : top <= 10 ? 10 : 100;
+  if (!bars.length && roles.length <= 4 && !nowBuilding) return null;
+  return (
+    <section id="pf-skills" className="pf-section" aria-labelledby="pf-skills-title">
+      <h2 id="pf-skills-title" className="pf-section-title">เก่งอะไร</h2>
+      {nowBuilding ? <p className="pf-now">กำลังสร้าง <strong>{nowBuilding}</strong></p> : null}
+      {roles.length > 4 ? <ul className="pf-tags" aria-label="บทบาทในผลงาน">{roles.map((role) => <li key={role}>{role}</li>)}</ul> : null}
+      {bars.length ? (
+        <>
+          <p className="pf-muted-note">คะแนนจากโค้ชที่สอนในคอร์ส เต็ม {scale}</p>
+          <ul className="pf-bars">
+            {bars.map((bar) => (
+              <li key={bar.label}>
+                <span>{bar.label}</span>
+                <b>{Math.round(bar.value * 10) / 10}</b>
+                <i aria-hidden="true"><em style={{ width: `${Math.min(100, (bar.value / scale) * 100)}%` }} /></i>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+/* ───────────────────────── Reviews ───────────────────────── */
+
+function ReviewsSection({ reports }: { reports: NonNullable<AggregateMember["reports"]> }) {
+  const notes = reports
+    .filter((item) => item.report?.trim())
+    .sort((a, b) => String(b.evaluatedAt || "").localeCompare(String(a.evaluatedAt || "")));
+  if (!notes.length) return null;
+  return (
+    <section id="pf-reviews" className="pf-section" aria-labelledby="pf-reviews-title">
+      <h2 id="pf-reviews-title" className="pf-section-title">รีวิว</h2>
+      <ul className="pf-reviews">
+        {notes.map((item, noteIndex) => (
+          <li key={item.id} style={{ "--tilt": `${noteIndex % 2 ? 0.8 : -0.8}deg` } as React.CSSProperties}>
+            <p className="pf-review-from">รีวิวจากโค้ช {item.eventName}</p>
+            <p className="pf-review-text">{item.report}</p>
+            {item.evaluatedAt ? <small>{thaiDate(item.evaluatedAt)}</small> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /* ───────────────────────── Identity row ───────────────────────── */
 
 function IdentityRow({
@@ -256,7 +782,11 @@ function IdentityRow({
   onLogout,
   publicProfileUrl,
   readOnly = false,
+  nick = "",
+  children,
 }: {
+  nick?: string;
+  children?: ReactNode;
   avatar: string;
   name: string;
   grade: string;
@@ -302,12 +832,12 @@ function IdentityRow({
       <div className="pf-identity-main">
         <span className="pf-avatar">{avatar ? <img src={avatar} alt={name} /> : <UserRound size={28} />}</span>
         <div className="pf-identity-text">
+          {nick && nick !== name ? <h1 className="pf-nick">{nick}</h1> : <h1 className="pf-nick pf-nick--long">{name}</h1>}
           <div className="pf-identity-line">
-            <strong>{name}</strong>
+            {nick && nick !== name ? <strong>{name}</strong> : null}
             {grade ? <><i aria-hidden="true">|</i><strong>{grade}</strong></> : null}
-            {handle && !refCode ? <><i aria-hidden="true">|</i><strong>{handle}</strong></> : null}
+            {handle && !refCode ? <><i aria-hidden="true">|</i><strong>@{handle}</strong></> : null}
             {refCode ? <><i aria-hidden="true">|</i><span className="pf-refcode">โค้ดชวนเพื่อน <strong>{refCode}</strong></span></> : null}
-            {refCode && !readOnly ? <button type="button" className="pf-invite-cta" onClick={() => setShare(true)}><img className="pf-cta-ham" src="/profile/newyear/hamster.webp" alt="" aria-hidden="true" /><span><strong>ชวนเลย!</strong> รับบัตรปีใหม่</span><b>{Math.min(invited, INVITE_GOAL)}/{INVITE_GOAL}</b><ChevronRight size={15} aria-hidden="true" /></button> : null}
             {readOnly ? <><i aria-hidden="true">|</i><span className="pf-invited">ชวนเพื่อนแล้ว {invited} คน</span></> : null}
           </div>
           <div className="pf-link-line">
@@ -326,6 +856,8 @@ function IdentityRow({
               </>
             )}
           </div>
+          {children}
+          {refCode && !readOnly ? <button type="button" className="pf-invite-cta" onClick={() => setShare(true)}><img className="pf-cta-ham" src="/profile/newyear/hamster.webp" alt="" aria-hidden="true" /><span><strong>ชวนเพื่อน</strong> รับบัตรปีใหม่</span><b>{Math.min(invited, INVITE_GOAL)}/{INVITE_GOAL} คน</b><ChevronRight size={15} aria-hidden="true" /></button> : null}
         </div>
       </div>
       {readOnly ? null : <div className="pf-identity-actions">
@@ -400,7 +932,7 @@ function InviteModal({ code, count, onClose, onDetails }: { code: string; count:
             return (
               <li key={i} style={{ "--i": i } as React.CSSProperties} data-state={person ? person.status : friends === null && i < done ? "loading" : "empty"} data-last={last ? "true" : undefined} tabIndex={person ? 0 : undefined}>
                 {person ? (person.avatar ? <img src={person.avatar} alt="" /> : <b>{person.nick.slice(0, 1)}</b>) : last ? <img src="/profile/newyear/gift.webp" alt="" aria-hidden="true" /> : <span>{i + 1}</span>}
-                {person ? <em role="tooltip">{person.nick}{person.status === "pending" ? " · รอยืนยัน" : ""}</em> : null}
+                {person ? <em role="tooltip">{person.nick}{person.status === "pending" ? " (รอยืนยัน)" : ""}</em> : null}
               </li>
             );
           })}
@@ -424,7 +956,21 @@ function InviteModal({ code, count, onClose, onDetails }: { code: string; count:
 
 /* ───────────────────────── Course timeline ───────────────────────── */
 
-function CourseTimeline({ games = [], rows, loading, failed, onRetry, onOpen, readOnly = false }: { games?: MemberGameAppearance[]; rows: EnrollmentRow[]; loading: boolean; failed: boolean; onRetry: () => void; onOpen: (id: string) => void; readOnly?: boolean }) {
+/** What the student took home from one course: projects, a certificate, a coach's note. */
+function courseGains(row: EnrollmentRow, games: MemberGameAppearance[], member: AggregateMember | undefined, readOnly: boolean) {
+  const gains: string[] = [];
+  const projects = projectsForCourse(games, row).length;
+  if (projects) gains.push(`ผลงาน ${projects} ชิ้น`);
+  if (readOnly || !member) return gains;
+  const courseNo = normalize(row.course?.no);
+  const courseName = normalize(row.course?.name);
+  const sameCourse = (id?: string, name?: string) => Boolean((courseNo && normalize(id) === courseNo) || (courseName && normalize(name) === courseName));
+  if (row.certificate?.certId || row.certificate?.fileUrl || (member.certificates || []).some((item) => sameCourse(item.courseId, item.eventName))) gains.push("เกียรติบัตร");
+  if ((member.reports || []).some((item) => item.report?.trim() && sameCourse(item.courseId, item.eventName))) gains.push("รีวิวจากโค้ช");
+  return gains;
+}
+
+function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, onOpen, readOnly = false }: { games?: MemberGameAppearance[]; member?: AggregateMember; rows: EnrollmentRow[]; loading: boolean; failed: boolean; onRetry: () => void; onOpen: (id: string) => void; readOnly?: boolean }) {
   const timelineRef = useRef<HTMLOListElement>(null);
   const [scrollState, setScrollState] = useState({ left: false, right: false });
   const updateScrollState = useCallback(() => {
@@ -452,11 +998,11 @@ function CourseTimeline({ games = [], rows, loading, failed, onRetry, onOpen, re
     list.scrollBy({ left: direction * step, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
   const heading = readOnly ? "คอร์สที่เข้าร่วม" : "คอร์สของฉัน";
-  if (loading) return <section className="pf-section" aria-busy="true"><h2 className="pf-section-title">{heading}</h2><p className="pf-muted-note">กำลังโหลดคอร์ส…</p></section>;
-  if (failed) return <section className="pf-section"><h2 className="pf-section-title">{heading}</h2><p className="pf-muted-note" role="alert">โหลดคอร์สไม่สำเร็จ <button type="button" className="pf-text-button" onClick={onRetry}>ลองอีกครั้ง</button></p></section>;
+  if (loading) return <section id="pf-courses" className="pf-section" aria-busy="true"><h2 className="pf-section-title">{heading}</h2><p className="pf-muted-note">กำลังโหลดคอร์ส…</p></section>;
+  if (failed) return <section id="pf-courses" className="pf-section"><h2 className="pf-section-title">{heading}</h2><p className="pf-muted-note" role="alert">โหลดคอร์สไม่สำเร็จ <button type="button" className="pf-text-button" onClick={onRetry}>ลองอีกครั้ง</button></p></section>;
   if (!rows.length) return null;
   return (
-    <section className="pf-section" aria-labelledby="pf-course-title">
+    <section id="pf-courses" className="pf-section" aria-labelledby="pf-course-title">
       <div className="pf-course-heading">
         <h2 id="pf-course-title" className="pf-section-title">{heading}</h2>
         {scrollState.left || scrollState.right ? <div className="pf-course-arrows" role="group" aria-label="เลื่อนรายการคอร์ส">
@@ -467,12 +1013,14 @@ function CourseTimeline({ games = [], rows, loading, failed, onRetry, onOpen, re
       <ol className="pf-timeline" id="pf-course-list" ref={timelineRef} onScroll={updateScrollState} tabIndex={0} aria-labelledby="pf-course-title">
         {rows.map((row) => {
           const pay = paymentOf(row);
+          const gains = courseGains(row, games, member, readOnly);
           return (
             <li className="pf-timeline-item" key={row.id}>
               <span className="pf-course-logo">{row.course?.image ? <img src={row.course.image} alt="" /> : <GraduationCap size={26} />}</span>
               <p className="pf-course-name">{row.course?.name || "คอร์ส HamsterHub"}</p>
-              {readOnly ? <p className="pf-course-price">{projectsForCourse(games, row).length} ผลงาน</p> : <p className="pf-course-price">{pay.partial ? `${Math.round(pay.paid).toLocaleString("en-US")} / ${baht(pay.total)}` : baht(pay.total)}</p>}
+              {readOnly ? <p className="pf-course-price">{projectsForCourse(games, row).length} ผลงาน</p> : <p className="pf-course-price">{pay.partial ? `${Math.round(pay.paid).toLocaleString("en-US")} / ${baht(pay.total)}` : pay.total ? baht(pay.total) : "ฟรี"}</p>}
               <p className="pf-course-date">{courseDates(row.course)}</p>
+              {gains.length ? <div className="pf-gains"><small>ได้จากคอร์สนี้</small><ul>{gains.map((gain) => <li key={gain}>{gain}</li>)}</ul></div> : null}
               {!readOnly && pay.owes && row.actionHref ? <a className="pf-chip pf-chip--pay" href={row.actionHref}>ชำระเลย</a> : <button type="button" className="pf-chip" onClick={() => onOpen(row.id)}>รายละเอียด</button>}
               {!readOnly && pay.owes && pay.nextDue ? <small className="pf-next-due">งวดถัดไป {pay.nextDue}</small> : null}
             </li>
@@ -520,9 +1068,9 @@ function InvitesPage({ rows }: { rows: EnrollmentRow[] }) {
               <span className="pf-course-logo">{card.image ? <img src={card.image} alt="" /> : <GraduationCap size={26} />}</span>
               <div className="pf-invite-body">
                 <h3>{card.name}</h3>
-                <p>{c ? `ชวนสำเร็จ ${c.confirmed} คน${c.pending ? ` · รอยืนยัน ${c.pending}` : ""}` : "ยังไม่มีเพื่อนใช้โค้ดในคอร์สนี้"}</p>
+                <p>{c ? `ชวนสำเร็จ ${c.confirmed} คน${c.pending ? ` และรอยืนยัน ${c.pending} คน` : ""}` : "ยังไม่มีเพื่อนใช้โค้ดในคอร์สนี้"}</p>
                 {friends.length ? <ul className="pf-invite-faces">
-                  {friends.slice(0, MAX_FRIENDS).map((f, i) => <li key={i} data-status={f.status} style={{ "--f": i } as React.CSSProperties} tabIndex={0}>{f.avatar ? <img src={f.avatar} alt="" /> : <b>{f.nick.slice(0, 1)}</b>}<em role="tooltip">{f.nick}{f.status === "pending" ? " · รอยืนยัน" : ""}</em></li>)}
+                  {friends.slice(0, MAX_FRIENDS).map((f, i) => <li key={i} data-status={f.status} style={{ "--f": i } as React.CSSProperties} tabIndex={0}>{f.avatar ? <img src={f.avatar} alt="" /> : <b>{f.nick.slice(0, 1)}</b>}<em role="tooltip">{f.nick}{f.status === "pending" ? " (รอยืนยัน)" : ""}</em></li>)}
                   {friends.length > MAX_FRIENDS ? <li data-status="more" style={{ "--f": MAX_FRIENDS } as React.CSSProperties} tabIndex={0}>+{friends.length - MAX_FRIENDS}<em role="tooltip">{friends.slice(MAX_FRIENDS).map((f) => f.nick).join(", ")}</em></li> : null}
                 </ul> : null}
               </div>
@@ -832,12 +1380,50 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
     }
   };
 
+  // Badge colour + hero backdrop. `preview` shows the picker's choice before it is saved.
+  const [look, setLook] = useState<Look>(() => lookOf(member.profileCustomization));
+  const [lookPreview, setLookPreview] = useState<Look | null>(null);
+  const shownLook = lookPreview ?? look;
+  const saveLook = async (next: Look) => {
+    try {
+      const response = await fetch("/api/profile/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profileCustomization: { crestTone: next.tone, banner: next.banner } }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok || !payload?.success) throw new Error(payload?.message || payload?.error || "SAVE_FAILED");
+      setLook(next);
+      setToast("บันทึกหน้าตาโปรไฟล์แล้ว");
+      return true;
+    } catch {
+      setToast("บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง");
+      return false;
+    }
+  };
+
+  const nick = (readOnly ? member.username : account?.nick || member.profileCustomization?.displayNickname || member.username || "").trim();
+  const roleTags = [...new Set([...games.map((game) => game.role), ...(member.roles || [])].map((role) => String(role || "").trim()).filter(Boolean))].slice(0, 6);
+  const badgeTag = ROLE_TAGS[normalize(roleTags[0])] || "นักสร้างผลงาน";
+  const certificateCount = Math.max(member.certificates?.length || 0, rows.filter((row) => row.certificate).length);
+  const scores = readOnly ? undefined : member.learnerScores;
+  const reports = readOnly ? [] : member.reports || [];
+  const hasSkills = Boolean(roleTags.length > 4 || member.profileCustomization?.nowBuilding || SCORE_LABELS.some(([key]) => Number(scores?.[key]) > 0));
+  const hasReviews = reports.some((item) => item.report?.trim());
+  const backdrop = shownLook.banner;
+  const backdropMode = backdrop.mode === "image" && backdrop.imageUrl ? "image" : backdrop.mode === "color" ? "color" : "auto";
+  const heroStyle = { "--hero-bg": backdrop.mode === "color" && backdrop.color ? backdrop.color : undefined, backgroundImage: backdrop.mode === "image" && backdrop.imageUrl ? `linear-gradient(rgba(29,23,18,${backdrop.overlay ?? 0.25}), rgba(29,23,18,${backdrop.overlay ?? 0.25})), url("${backdrop.imageUrl.replace(/["\\\s]/g, encodeURIComponent)}")` : undefined } as React.CSSProperties;
+  // Kept here, not in ProfileTabs, so coming Back from a course or project lands on the same tab.
+  const [profileTab, setProfileTab] = useState("pf-works");
+
   const signOut = async () => { await logout(); router.push("/"); };
   const upload = readOnly ? undefined : <SubmitProjectPanel triggerClassName="pf-pill pf-pill--ghost" triggerLabel="+ อัปโหลดผลงาน" href="/nest" onDone={() => router.refresh()} />;
+  const openProject = (id: string) => setView({ name: "project", id, from: "profile" });
   const courseRow = view.name === "course" ? rows.find((row) => row.id === view.id) : undefined;
   const projectItem = view.name === "project" ? games.find((game) => game.id === view.id) : undefined;
 
   let content: React.ReactNode;
+  let onProfile = false;
   if (view.name === "account" && !readOnly) {
     content = (
       <>
@@ -855,25 +1441,45 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
   } else if (view.name === "project" && projectItem) {
     content = <ProjectDetail project={projectItem} member={member} onBack={() => window.history.back()} />;
   } else if (view.name === "course" && courseRow) {
-    content = (
-      <>
-        <ProjectBanner projects={games} onDetails={(id) => setView({ name: "project", id, from: "profile" })} uploadSlot={upload} />
-        <IdentityRow avatar={avatar} name={name} grade={grade} handle={member.slug} invited={member.invitedCount} refCode={member.referralCode} onInvites={() => setView({ name: "invites" })} link={link} onSaveLink={saveLink} onAccount={() => setView({ name: "account" })} onLogout={() => void signOut()} publicProfileUrl={publicProfileUrl} readOnly={readOnly} />
-        <CourseDetail row={courseRow} member={member} onBack={() => window.history.back()} onProject={(id) => setView({ name: "project", id, from: "course" })} readOnly={readOnly} />
-      </>
-    );
+    content = <CourseDetail row={courseRow} member={member} onBack={() => window.history.back()} onProject={(id) => setView({ name: "project", id, from: "course" })} readOnly={readOnly} />;
   } else {
+    onProfile = true;
     content = (
       <>
-        <ProjectBanner projects={games} onDetails={(id) => setView({ name: "project", id, from: "profile" })} uploadSlot={upload} />
-        <IdentityRow avatar={avatar} name={name} grade={grade} handle={member.slug} invited={member.invitedCount} refCode={member.referralCode} onInvites={() => setView({ name: "invites" })} link={link} onSaveLink={saveLink} onAccount={() => setView({ name: "account" })} onLogout={() => void signOut()} publicProfileUrl={publicProfileUrl} readOnly={readOnly} />
-        <CourseTimeline games={games} readOnly={readOnly} rows={rows} loading={coursesLoading} failed={coursesFailed} onRetry={retryCourses} onOpen={(id) => setView({ name: "course", id })} />
+        <div className="pf-stage">
+        {backdropMode === "image" ? null : <AsciiHamsters />}
+        <section className="pf-hero">
+          <div className="pf-hero-inner">
+            <div className="pf-hero-badge">
+              <LanyardBadge nick={nick || name} name={name} avatar={avatar} tag={badgeTag} footer={[grade, member.slug ? `@${member.slug}` : ""].filter(Boolean).join(" | ")} tone={shownLook.tone} />
+            </div>
+            <div className="pf-hero-info" data-hamster-shy>
+              <IdentityRow nick={nick} avatar={avatar} name={name} grade={grade} handle={member.slug} invited={member.invitedCount} refCode={member.referralCode} onInvites={() => setView({ name: "invites" })} link={link} onSaveLink={saveLink} onAccount={() => setView({ name: "account" })} onLogout={() => void signOut()} publicProfileUrl={publicProfileUrl} readOnly={readOnly}>
+                <dl className="pf-stats">
+                  <div><dt>ผลงาน</dt><dd>{games.length} <small>ชิ้น</small></dd></div>
+                  {readOnly || !coursesLoading ? <div><dt>{readOnly ? "คอร์สที่เข้าร่วม" : "คอร์สที่เรียน"}</dt><dd>{rows.length} <small>คอร์ส</small></dd></div> : null}
+                  {!readOnly && certificateCount ? <div><dt>เกียรติบัตร</dt><dd>{certificateCount} <small>ใบ</small></dd></div> : null}
+                </dl>
+                {roleTags.length ? <ul className="pf-tags" aria-label="บทบาทในผลงาน">{roleTags.slice(0, 4).map((role) => <li key={role}>{role}</li>)}</ul> : null}
+                {readOnly ? null : <LookPicker value={look} onPreview={setLookPreview} onSave={saveLook} />}
+              </IdentityRow>
+            </div>
+            <WorkShowcase games={games} onDetails={openProject} uploadSlot={upload} readOnly={readOnly} />
+          </div>
+        </section>
+        <ProfileTabs active={profileTab} setActive={setProfileTab} tabs={([
+          { id: "pf-works", label: `ผลงาน ${games.length}`, content: <WorksPanel games={games} onDetails={openProject} uploadSlot={upload} readOnly={readOnly} /> },
+          hasSkills ? { id: "pf-skills", label: "เก่งอะไร", content: <SkillsSection scores={scores} roles={roleTags} nowBuilding={member.profileCustomization?.nowBuilding} /> } : null,
+          hasReviews ? { id: "pf-reviews", label: "รีวิว", content: <ReviewsSection reports={reports} /> } : null,
+          rows.length || coursesLoading || coursesFailed ? { id: "pf-courses", label: "คอร์ส", content: <CourseTimeline games={games} member={member} readOnly={readOnly} rows={rows} loading={coursesLoading} failed={coursesFailed} onRetry={retryCourses} onOpen={(id) => setView({ name: "course", id })} /> } : null,
+        ] as Array<ProfileTab | null>).filter((tab): tab is ProfileTab => Boolean(tab))} />
+        </div>
       </>
     );
   }
 
   return (
-    <main className="pf-root">
+    <main className="pf-root" data-backdrop={onProfile ? backdropMode : undefined} style={onProfile ? heroStyle : undefined}>
       <Navbar />
       {profileLoadError ? <p className="pf-notice" role="alert">{profileLoadError}</p> : null}
       <div className={`pf-page pf-page--${view.name}`}>{content}</div>
