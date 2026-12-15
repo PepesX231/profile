@@ -1257,66 +1257,58 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
 @media (prefers-reduced-motion: reduce) {
   .pf-skyline-row button, .pf-leaves path, .pf-course-list > li { animation: none; }
 }
-/* ── featured work: a ribbon of collectible cards fanned along a curve (3D) ──
-      The cards' positions are set every frame by WorkShowcase; CSS only styles them. */
-.pf-ribbon-wrap { height: 480px; margin-top: 8px; position: relative; z-index: 2; }
-.pf-ribbon-wrap::before { background: radial-gradient(ellipse at 40% 62%, rgba(255, 122, 26, .3), rgba(255, 122, 26, 0) 62%); content: ""; inset: -6% -10% -10% -14%; pointer-events: none; position: absolute; }
-.pf-ribbon { --mx: 0; --my: 0; inset: 0; perspective: 1200px; position: absolute; }
-.pf-ribbon-tilt { height: 100%; position: relative; transform: rotateX(calc(var(--my) * -8deg)) rotateY(calc(var(--mx) * 10deg)); transition: transform .6s cubic-bezier(.2, .8, .2, 1); width: 100%; }
-.pf-rcard {
-  --dim: 0; --face: 0;
-  aspect-ratio: 5 / 7;
-  backface-visibility: visible;
-  background: #fff;
-  border: 0;
-  box-shadow: 0 18px 30px -16px rgba(29, 23, 18, .6), 0 0 0 1px rgba(29, 23, 18, .1);
-  cursor: pointer;
-  left: 0;
-  opacity: 0;
-  padding: 6px;
+/* ── featured work polish: tilt toward the pointer, sheen, peel off / slap on, auto-advance timer ── */
+.pf-showcase { --mx: 0; --my: 0; z-index: 2; }
+.pf-showcase .pf-sticker--main {
+  overflow: visible;
+  transform: perspective(900px) rotateY(calc(var(--mx) * 14deg)) rotateX(calc(var(--my) * -12deg)) rotate(6deg);
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1);
+}
+.pf-showcase:hover .pf-sticker--main { transform: perspective(900px) rotateY(calc(var(--mx) * 14deg)) rotateX(calc(var(--my) * -12deg)) rotate(3deg) translateY(-4px); }
+.pf-sticker-shine {
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, .55) 48%, rgba(255, 220, 180, .35) 54%, rgba(255, 255, 255, 0) 66%);
+  background-position: calc(50% - var(--mx) * 160%) 0;
+  background-size: 300% 100%;
+  inset: 7px;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
   position: absolute;
+  transition: background-position .35s cubic-bezier(.2, .8, .2, 1);
+}
+.pf-showcase:not(:hover) .pf-sticker-shine { animation: pf-sheen 4s 1s ease-in-out infinite; }
+@keyframes pf-sheen { 0%, 100% { background-position: 110% 0; } 50% { background-position: -10% 0; } }
+
+/* the old sticker peels away up and to the right */
+.pf-showcase .pf-sticker--out { animation: pf-peel .5s cubic-bezier(.5, 0, .75, 0) forwards; pointer-events: none; transform-origin: 90% 0; z-index: 2; }
+@keyframes pf-peel {
+  0% { opacity: 1; rotate: 0deg; translate: 0 0; }
+  35% { opacity: 1; rotate: -6deg; translate: -6px 6px; }
+  100% { opacity: 0; rotate: 24deg; translate: 90px -70px; }
+}
+/* the new one slaps down: a quick white ring where it lands */
+.pf-slap {
+  animation: pf-slap-ring .55s .38s ease-out both;
+  border: 3px solid #fff;
+  pointer-events: none;
+  position: absolute;
+  right: -1%;
   top: 0;
-  transform-origin: 50% 50%;
-  width: 128px;
-  will-change: transform;
+  aspect-ratio: 4 / 3;
+  width: 54%;
+  z-index: 2;
 }
-.pf-rcard::after { background: #1D1712; content: ""; inset: 0; opacity: var(--dim); pointer-events: none; position: absolute; }
-.pf-rcard-art { background: var(--pf-peach); display: block; height: 100%; overflow: hidden; width: 100%; }
-.pf-rcard-art img { height: 100%; object-fit: cover; pointer-events: none; width: 100%; }
-.pf-rcard-top { color: #fff; display: flex; white-space: nowrap; font: 700 7px/1 var(--pf-mono); justify-content: space-between; left: 11px; letter-spacing: .12em; opacity: calc(.4 + var(--face) * .6); position: absolute; right: 11px; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); top: 11px; }
-.pf-rcard-top i { font-style: normal; }
-.pf-rcard-foot { background: var(--pf-ink); bottom: 6px; color: #fff; display: grid; gap: 1px; left: 6px; padding: 6px 8px 7px; position: absolute; right: 6px; text-align: left; }
-.pf-rcard-foot strong { font: 800 12px/1.05 var(--pf-display); overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.pf-rcard-foot small { color: var(--pf-peach); font-size: 8px; font-weight: 600; letter-spacing: .08em; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
-.pf-rcard-shine { background: linear-gradient(115deg, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, .6) 47%, rgba(255, 210, 160, .4) 53%, rgba(255, 255, 255, 0) 66%); background-size: 280% 100%; inset: 6px; mix-blend-mode: soft-light; opacity: calc(.25 + var(--face) * .75); pointer-events: none; position: absolute; }
-.pf-rcard[data-front="true"] { box-shadow: 0 30px 46px -18px rgba(29, 23, 18, .7), 0 0 0 2px #fff, 0 0 0 4px var(--pf-orange); }
-.pf-rcard[data-front="true"] .pf-rcard-shine { animation: pf-shine 2.8s .3s ease-in-out infinite; }
-@keyframes pf-shine { 0%, 100% { background-position: 120% 0; } 50% { background-position: -20% 0; } }
-.pf-rcard:focus-visible { outline: 3px solid var(--pf-orange); outline-offset: 4px; }
+@keyframes pf-slap-ring { from { opacity: .9; rotate: 6deg; scale: 1; } to { opacity: 0; rotate: 6deg; scale: 1.14; } }
 
-.pf-ribbon-info { display: grid; gap: 8px; max-width: 54%; position: absolute; right: 0; top: 2%; z-index: 400; }
-.pf-ribbon-info > * { animation: pf-up .5s cubic-bezier(.2, .8, .2, 1) both; }
-.pf-ribbon-info > :nth-child(2) { animation-delay: .06s; }
-.pf-ribbon-info > :nth-child(3) { animation-delay: .12s; }
-.pf-ribbon-info > :nth-child(4) { animation-delay: .18s; }
-.pf-ribbon-info span { color: var(--pf-orange-ink); font: 700 12px/1 var(--pf-mono); letter-spacing: .16em; text-transform: uppercase; }
-.pf-ribbon-info h2 { font: 800 clamp(30px, 3.2vw, 46px)/.92 var(--pf-display); letter-spacing: -.01em; margin: 0; overflow-wrap: anywhere; text-transform: uppercase; }
-.pf-ribbon-info p { color: var(--pf-muted); font-size: 14px !important; margin: 0; }
-.pf-deck-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
-.pf-deck-nav { align-items: center; background: rgba(255, 255, 255, .7); border: 1px solid var(--pf-ink); display: flex; }
-.pf-deck-nav button { align-items: center; background: transparent; border: 0; color: var(--pf-ink); display: flex; height: 38px; justify-content: center; width: 38px; }
-.pf-deck-nav button:hover { background: var(--pf-ink); color: #fff; }
-.pf-deck-nav span { font: 700 13px/1 var(--pf-mono); min-width: 34px; text-align: center; }
-.pf-showcase.is-empty { align-items: center; border: 2px dashed var(--pf-line); display: flex; justify-content: center; }
-.pf-showcase.is-empty .pf-showcase-empty { color: var(--pf-ink); inset: auto; position: relative; }
+/* timer bar on the chosen thumb; it pauses while the pointer is over the work */
+.pf-showcase-thumbs button { position: relative; }
+.pf-thumb-timer { animation: pf-timer linear both; background: var(--pf-orange); bottom: 0; height: 4px; left: 0; position: absolute; transform-origin: 0 50%; width: 100%; }
+@keyframes pf-timer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.pf-showcase:hover .pf-thumb-timer, .pf-showcase:focus-within .pf-thumb-timer { animation-play-state: paused; }
 
-@media (max-width: 560px) {
-  .pf-ribbon-wrap { display: flex; flex-direction: column; height: auto; }
-  .pf-ribbon { height: 340px; position: relative; }
-  .pf-rcard { padding: 5px; width: 96px; }
-  .pf-ribbon-info { max-width: none; position: relative; right: auto; top: auto; }
-}
+@media (max-width: 560px) { .pf-slap { right: 2%; width: 62%; } .pf-showcase { margin-top: 30px; } }
 @media (prefers-reduced-motion: reduce) {
-  .pf-rcard-shine, .pf-ribbon-info > * { animation: none !important; }
-  .pf-ribbon-tilt { transition: none; }
+  .pf-sticker-shine, .pf-slap, .pf-showcase .pf-sticker--out { animation: none !important; }
+  .pf-showcase .pf-sticker--out { display: none; }
+  /* no timer, so the work only changes when someone picks one */
+  .pf-thumb-timer { animation: none !important; display: none; }
 }

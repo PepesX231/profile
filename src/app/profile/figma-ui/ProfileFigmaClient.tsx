@@ -927,208 +927,77 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
 
 const TILTS = [-4, 3, -2, 4, -3, 2];
 
-/*
- * Hero, right side: the works as a ribbon of collectible cards fanned along a curve (3D).
- * The ribbon drifts; every few seconds it riffles one card along and the card in the middle
- * turns its face to you with a slap. Pick another work and the ribbon glides to it.
+const SHOWCASE_SECONDS = 5;
+
+/**
+ * Hero, right side: the chosen work on an orange blob, pinned like stickers; small tilted thumbs pick another.
+ * Switching peels the old sticker off and slaps the new one on. It moves to the next work on its own
+ * (a bar fills on the chosen thumb), and stops while the pointer is over it.
  */
-const RIBBON_MIN_CARDS = 15;
-const RIBBON_FOCUS = 0.42; // where along the curve the featured card sits (0 top .. 1 bottom right)
-
-type RibbonPoint = { x: number; y: number; angle: number };
-/** The ribbon's spine: a cubic curve from the top, down and out to the bottom right, sampled by length. */
-function ribbonSpine(width: number, height: number, narrow: boolean): (s: number) => RibbonPoint {
-  const p = narrow
-    ? [[.02, .02], [.16, .62], [.55, .86], [1.06, .9]]
-    : [[.08, .03], [.1, .6], [.48, .86], [1.04, .86]];
-  const at = (t: number) => {
-    const u = 1 - t;
-    const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
-    return { x: (a * p[0][0] + b * p[1][0] + c * p[2][0] + d * p[3][0]) * width, y: (a * p[0][1] + b * p[1][1] + c * p[2][1] + d * p[3][1]) * height };
-  };
-  const steps = 160;
-  const points = Array.from({ length: steps + 1 }, (_, i) => at(i / steps));
-  const lengths = [0];
-  for (let i = 1; i <= steps; i += 1) lengths.push(lengths[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
-  const total = lengths[steps];
-  return (s: number) => {
-    const target = Math.min(Math.max(s, 0), 1) * total;
-    let i = 1;
-    while (i < steps && lengths[i] < target) i += 1;
-    const span = lengths[i] - lengths[i - 1] || 1;
-    const k = (target - lengths[i - 1]) / span;
-    const a = points[i - 1], b = points[i];
-    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, angle: Math.atan2(b.y - a.y, b.x - a.x) };
-  };
-}
-
-const wrap = (value: number, size: number) => ((value % size) + size) % size;
-
 function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { games: MemberGameAppearance[]; onDetails: (id: string) => void; uploadSlot?: ReactNode; readOnly?: boolean }) {
-  const works = games.slice(0, 8);
-  const count = works.length;
-  const slots = count ? count * Math.max(1, Math.ceil(RIBBON_MIN_CARDS / count)) : 0;
-  const focusSlot = Math.round(slots * RIBBON_FOCUS);
-  const [step, setStep] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const ribbonRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const stepRef = useRef(step);
-  stepRef.current = step;
-  const index = count ? wrap(focusSlot + step, count) : 0;
-
-  useEffect(() => {
-    if (count < 2 || paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => { if (!document.hidden) setStep((value) => value + 1); }, 4200);
-    return () => window.clearInterval(timer);
-  }, [count, paused]);
-
-  useEffect(() => {
-    const ribbon = ribbonRef.current;
-    if (!ribbon || !slots) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let width = 0, height = 0, narrow = false;
-    let spine = ribbonSpine(1, 1, false);
-    const measure = () => {
-      width = ribbon.clientWidth; height = ribbon.clientHeight; narrow = width < 420;
-      spine = ribbonSpine(width, height, narrow);
-    };
-    measure();
-    const resize = new ResizeObserver(measure);
-    resize.observe(ribbon);
-    // Start a few cards back so the ribbon slides in on load.
-    let offset = reduce ? stepRef.current : stepRef.current - 5;
-    let speed = 0;
-    let last = performance.now();
-    let visible = true;
-    let raf = 0;
-    const layout = (now: number) => {
-      const cardWidth = narrow ? 96 : 128;
-      for (let k = 0; k < slots; k += 1) {
-        const card = cardRefs.current[k];
-        if (!card) continue;
-        const u = wrap(k - offset, slots);
-        const s = (u + .5) / slots;
-        const point = spine(s);
-        let d = u - focusSlot;
-        if (d > slots / 2) d -= slots;
-        if (d < -slots / 2) d += slots;
-        const near = Math.max(0, 1 - Math.abs(d));
-        const f = near * near * (3 - 2 * near);
-        const fade = Math.min(1, s / .07, (1 - s) / .07);
-        const depth = .7 + .5 * s;
-        const scale = depth * (1 + .42 * f);
-        const sway = reduce ? 0 : Math.sin(now / 1100 + u * .8) * 3 * (1 - f);
-        const normalX = -Math.sin(point.angle), normalY = Math.cos(point.angle);
-        const x = point.x + normalX * (sway - 18 * f) - cardWidth / 2;
-        const y = point.y + normalY * (sway - 18 * f) - cardWidth * .7;
-        const turn = point.angle * (1 - f) + (-.1) * f;
-        const yaw = 64 * (1 - f) + 12 * f;
-        // Each card gets its own perspective, so cards never cut through each other; z-index orders them.
-        card.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) perspective(900px) rotate(${turn.toFixed(4)}rad) rotateY(${yaw.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
-        card.style.opacity = fade.toFixed(3);
-        card.style.zIndex = String(Math.round(s * 100) + (f > .5 ? 300 : 0));
-        card.style.setProperty("--dim", ((1 - f) * (.5 - .38 * s)).toFixed(3));
-        card.style.setProperty("--face", f.toFixed(3));
-      }
-    };
-    const frame = (now: number) => {
-      raf = 0;
-      if (!visible || document.hidden) return;
-      // Real elapsed time in small steps, so the ribbon keeps pace even when frames drop.
-      let elapsed = Math.min(.5, (now - last) / 1000);
-      last = now;
-      const target = stepRef.current;
-      if (reduce) { offset = target; speed = 0; } else {
-        // Spring toward the chosen card, a little under-damped so it lands with a slap.
-        while (elapsed > 0) {
-          const dt = Math.min(elapsed, 1 / 120);
-          speed += (95 * (target - offset) - 13 * speed) * dt;
-          offset += speed * dt;
-          elapsed -= dt;
-        }
-      }
-      layout(now);
-      raf = window.requestAnimationFrame(frame);
-    };
-    const wake = () => { if (!raf && visible && !document.hidden) { last = performance.now(); raf = window.requestAnimationFrame(frame); } };
-    const seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; wake(); });
-    seen.observe(ribbon);
-    document.addEventListener("visibilitychange", wake);
-    wake();
-    return () => {
-      window.cancelAnimationFrame(raf);
-      resize.disconnect();
-      seen.disconnect();
-      document.removeEventListener("visibilitychange", wake);
-    };
-  }, [slots, focusSlot]);
-
-  const current = works[index];
+  const works = games.slice(0, 6);
+  const [index, setIndex] = useState(0);
+  const [leaving, setLeaving] = useState<{ key: number; src: string } | null>(null);
+  const current = works[Math.min(index, Math.max(works.length - 1, 0))];
   if (!current) {
     return readOnly ? null : (
       <section className="pf-showcase is-empty" aria-label="ผลงานเด่น">
+        <div className="pf-feature-blob" aria-hidden="true" />
         <div className="pf-showcase-empty"><p>ยังไม่มีผลงาน<br />อัปโหลดชิ้นแรกได้เลย เพื่อนและครูจะเห็นตรงนี้</p>{uploadSlot}</div>
       </section>
     );
   }
+  const image = current.posterSrc || current.iconSrc;
+  const second = current.iconSrc && current.iconSrc !== image ? current.iconSrc : "";
   const meta = [current.event, current.teamName].filter(Boolean).join(" | ");
-  const pick = (slot: number) => {
-    const u = wrap(slot - stepRef.current, slots);
-    let d = u - focusSlot;
-    if (d > slots / 2) d -= slots;
-    if (d < -slots / 2) d += slots;
-    setStep((value) => value + d);
+  const choose = (next: number) => {
+    if (next === index) return;
+    if (image) setLeaving({ key: Date.now(), src: image });
+    setIndex(next);
   };
-  const tilt = (event: React.PointerEvent<HTMLDivElement>) => {
+  const tilt = (event: React.PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     event.currentTarget.style.setProperty("--mx", ((event.clientX - box.left) / box.width - .5).toFixed(3));
     event.currentTarget.style.setProperty("--my", ((event.clientY - box.top) / box.height - .5).toFixed(3));
   };
+  const untilt = (event: React.PointerEvent<HTMLElement>) => {
+    event.currentTarget.style.setProperty("--mx", "0");
+    event.currentTarget.style.setProperty("--my", "0");
+  };
   return (
-    <section className="pf-showcase pf-ribbon-wrap" aria-label="ผลงานเด่น" onPointerEnter={() => setPaused(true)} onPointerLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      <div className="pf-ribbon" ref={ribbonRef} onPointerMove={tilt} onPointerLeave={(event) => { event.currentTarget.style.setProperty("--mx", "0"); event.currentTarget.style.setProperty("--my", "0"); }}>
-        <div className="pf-ribbon-tilt">
-          {Array.from({ length: slots }, (_, slot) => {
-            const game = works[slot % count];
-            const art = game.posterSrc || game.iconSrc;
-            const isFront = wrap(slot - step, slots) === focusSlot;
-            return (
-              <button
-                type="button"
-                key={slot}
-                ref={(node) => { cardRefs.current[slot] = node; }}
-                className="pf-rcard"
-                data-front={isFront ? "true" : undefined}
-                tabIndex={isFront ? 0 : -1}
-                aria-hidden={isFront ? undefined : true}
-                aria-label={isFront ? `เปิดดูผลงาน ${game.title}` : undefined}
-                onClick={() => (isFront ? onDetails(game.id) : pick(slot))}
-              >
-                <span className="pf-rcard-art">{art ? <img src={art} alt="" draggable={false} /> : <GraduationCap size={32} />}</span>
-                <span className="pf-rcard-top"><b>HAMSTER HUB</b><i>No.{String((slot % count) + 1).padStart(2, "0")}</i></span>
-                <span className="pf-rcard-foot"><strong>{game.title}</strong><small>{game.role || "ผู้สร้างผลงาน"}</small></span>
-                <span className="pf-rcard-shine" aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <div className="pf-ribbon-info" key={current.id} data-hamster-shy>
+    <section className="pf-showcase" aria-label="ผลงานเด่น" onPointerMove={tilt} onPointerLeave={untilt}>
+      <div className="pf-feature-blob" aria-hidden="true" />
+      {leaving ? (
+        <figure className="pf-sticker pf-sticker--main pf-sticker--out" key={`out-${leaving.key}`} aria-hidden="true" onAnimationEnd={() => setLeaving(null)}>
+          <img src={leaving.src} alt="" />
+        </figure>
+      ) : null}
+      <figure className="pf-sticker pf-sticker--main" key={`main-${current.id}`}>
+        {image ? <img src={image} alt={current.title} /> : <GraduationCap size={40} />}
+        {current.videoUrl ? <ProjectBannerVideo key={`${current.id}:${current.videoUrl}`} project={current} image={image} /> : null}
+        <i className="pf-sticker-shine" aria-hidden="true" />
+        <i className="pf-tape" aria-hidden="true" />
+      </figure>
+      <i className="pf-slap" key={`slap-${current.id}`} aria-hidden="true" />
+      {second ? <figure className="pf-sticker pf-sticker--small" key={`small-${current.id}`} aria-hidden="true"><img src={second} alt="" /><i className="pf-tape" /></figure> : null}
+      <div className="pf-feature-copy" key={`copy-${current.id}`} data-hamster-shy>
         <span>{current.role || "ผู้สร้างผลงาน"}</span>
         <h2>{current.title}</h2>
         {meta ? <p>{meta}</p> : null}
-        <div className="pf-deck-actions">
-          <button type="button" className="pf-pill pf-pill--ink" onClick={() => onDetails(current.id)}>เปิดดูผลงานนี้</button>
-          {count > 1 ? (
-            <div className="pf-deck-nav" role="group" aria-label={`ผลงานชิ้นที่ ${index + 1} จาก ${count} ชิ้น`}>
-              <button type="button" aria-label="ผลงานก่อนหน้า" onClick={() => setStep((value) => value - 1)}><ChevronLeft size={18} aria-hidden="true" /></button>
-              <span aria-hidden="true">{index + 1}/{count}</span>
-              <button type="button" aria-label="ผลงานถัดไป" onClick={() => setStep((value) => value + 1)}><ChevronRight size={18} aria-hidden="true" /></button>
-            </div>
-          ) : null}
-        </div>
+        <button type="button" className="pf-pill pf-pill--ink" onClick={() => onDetails(current.id)}>เปิดดูผลงานนี้</button>
       </div>
+      {works.length > 1 ? (
+        <div className="pf-showcase-thumbs" role="group" aria-label={`เลือกผลงานเด่น จาก ${works.length} ชิ้น`}>
+          {works.map((game, gameIndex) => (
+            <button type="button" key={game.id} aria-pressed={gameIndex === index} aria-label={game.title} title={game.title} style={{ "--tilt": `${TILTS[gameIndex % TILTS.length]}deg` } as React.CSSProperties} onClick={() => choose(gameIndex)}>
+              {game.iconSrc || game.posterSrc ? <img src={game.iconSrc || game.posterSrc} alt="" /> : <span>{game.title.slice(0, 1)}</span>}
+              {gameIndex === index ? (
+                <i className="pf-thumb-timer" key={`timer-${current.id}`} style={{ animationDuration: `${SHOWCASE_SECONDS}s` }} aria-hidden="true" onAnimationEnd={() => choose((index + 1) % works.length)} />
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }
