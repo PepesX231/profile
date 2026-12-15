@@ -57,7 +57,7 @@ const walk = (dir) => readdirSync(dir).flatMap((name) => {
   return statSync(path).isDirectory() ? walk(path) : [path];
 });
 for (const file of walk("out")) {
-  if (!/\.(html|js|css|txt)$/.test(file) || file.endsWith("static-demo.js")) continue;
+  if (!/\.(html|js|css|txt)$/.test(file)) continue;
   let text = readFileSync(file, "utf8");
   const before = text;
   text = text.replace(assetPattern, (_, quote, dir) => `${quote}${BASE}/${dir}/`);

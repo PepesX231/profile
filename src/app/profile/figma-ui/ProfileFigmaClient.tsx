@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import {
   BadgeCheck,
   Cake,
@@ -268,58 +269,95 @@ function lookOf(custom?: ProfileCustomization): Look {
 /** Name badge on a lanyard. Drag it sideways and it swings back; still for reduced motion. */
 function LanyardBadge({ nick, name, avatar, tag, footer, tone }: { nick: string; name: string; avatar: string; tag: string; footer: string; tone: Tone }) {
   const pivotRef = useRef<HTMLDivElement>(null);
-  const rigRef = useRef<HTMLDivElement>(null);
+  const strapRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
+  // Bungee lanyard: the strap is elastic. Grab the card anywhere, pull it (the strap stretches),
+  // fling it, let go: gravity and the strap pull it back and it swings to rest.
   useEffect(() => {
     const pivot = pivotRef.current;
-    const rig = rigRef.current;
+    const strap = strapRef.current;
     const card = cardRef.current;
-    if (!pivot || !rig || !card) return;
+    if (!pivot || !strap || !card) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let angle = motion.matches ? 0 : 0.16;
-    let speed = 0;
+    const LENGTH = 120;
+    const GRAVITY = 0.6;
+    const SPRING = 0.08;
+    let px = motion.matches ? 0 : 46;
+    let py = motion.matches ? LENGTH + GRAVITY / SPRING : LENGTH - 10;
+    let vx = 0;
+    let vy = 0;
+    let tilt = 0;
     let dragging = false;
+    let grab = { x: 0, y: 0 };
     let visible = true;
     let frame = 0;
     const paint = () => {
-      rig.style.transform = `rotate(${angle}rad)`;
-      card.style.transform = `rotate(${Math.max(-0.3, Math.min(0.3, -speed * 2.2))}rad)`;
+      const distance = Math.hypot(px, py);
+      const angle = -Math.atan2(px, py);
+      strap.style.height = `${distance + 48}px`;
+      strap.style.transform = `rotate(${angle}rad)`;
+      card.style.transform = `translate(${px - 118}px, ${py - 6}px) rotate(${angle + tilt}rad)`;
     };
     const tick = () => {
       frame = 0;
       if (!dragging) {
-        speed = Math.max(-0.07, Math.min(0.07, (speed - angle * 0.012) * 0.982));
-        angle += speed;
-        // Never swing over the top: bounce softly at the limits.
-        if (Math.abs(angle) > 1.15) { angle = Math.sign(angle) * 1.15; speed *= -0.4; }
+        const distance = Math.hypot(px, py) || 1;
+        let ax = 0;
+        let ay = GRAVITY;
+        if (distance > LENGTH) {
+          const pull = (distance - LENGTH) * SPRING;
+          ax -= (px / distance) * pull;
+          ay -= (py / distance) * pull;
+        }
+        vx = Math.max(-40, Math.min(40, (vx + ax) * 0.965));
+        vy = Math.max(-40, Math.min(40, (vy + ay) * 0.965));
+        px += vx;
+        py += vy;
+        // never fling over the top of the hook
+        if (py < 20) { py = 20; vy = Math.abs(vy) * 0.3; }
       }
+      // the card lags behind sideways motion, like a real badge
+      tilt += (Math.max(-0.45, Math.min(0.45, -vx * 0.035)) - tilt) * 0.2;
       paint();
-      const settled = !dragging && Math.abs(angle) < 0.0004 && Math.abs(speed) < 0.0004;
-      if (!settled && visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(tick);
+      const rest = !dragging && Math.abs(vx) < 0.02 && Math.abs(vy) < 0.02 && Math.abs(px) < 0.3 && Math.abs(tilt) < 0.002;
+      if (!rest && visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(tick);
     };
     const start = () => { if (!frame && !motion.matches) frame = requestAnimationFrame(tick); };
-    const pointerAngle = (event: PointerEvent) => {
+    const local = (event: PointerEvent) => {
       const box = pivot.getBoundingClientRect();
-      return Math.max(-1.1, Math.min(1.1, Math.atan2(-(event.clientX - box.left), Math.max(event.clientY - box.top, 24))));
+      const scale = new DOMMatrix(getComputedStyle(pivot).transform).a || 1;
+      return { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
     };
     const down = (event: PointerEvent) => {
       if (motion.matches) return;
+      const point = local(event);
+      grab = { x: point.x - px, y: point.y - py };
       dragging = true;
+      vx = 0;
+      vy = 0;
       card.setPointerCapture(event.pointerId);
       card.dataset.dragging = "true";
       start();
     };
     const move = (event: PointerEvent) => {
       if (!dragging) return;
-      const next = pointerAngle(event);
-      speed = next - angle;
-      angle = next;
+      const point = local(event);
+      let nx = point.x - grab.x;
+      let ny = Math.max(20, point.y - grab.y);
+      // the strap stretches, but only so far
+      const distance = Math.hypot(nx, ny);
+      const most = LENGTH * 2.8;
+      if (distance > most) { nx *= most / distance; ny *= most / distance; }
+      vx = nx - px;
+      vy = ny - py;
+      px = nx;
+      py = ny;
     };
-    const up = () => { dragging = false; delete card.dataset.dragging; start(); };
-    const onMotion = () => { if (motion.matches) { angle = 0; speed = 0; paint(); } else start(); };
+    const up = () => { if (!dragging) return; dragging = false; delete card.dataset.dragging; start(); };
+    const onMotion = () => { if (motion.matches) { px = 0; py = LENGTH + GRAVITY / SPRING; vx = 0; vy = 0; tilt = 0; paint(); } else start(); };
     const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) start(); });
-    observer.observe(card);
+    observer.observe(pivot.parentElement || card);
     card.addEventListener("pointerdown", down);
     card.addEventListener("pointermove", move);
     card.addEventListener("pointerup", up);
@@ -342,16 +380,14 @@ function LanyardBadge({ nick, name, avatar, tag, footer, tone }: { nick: string;
 
   return (
     <div className="pf-lanyard" ref={pivotRef} aria-hidden="true">
-      <div className="pf-lanyard-rig" ref={rigRef}>
-        <div className="pf-lanyard-strap"><span>HAMSTER HUB</span><span>HAMSTER HUB</span></div>
-        <div className="pf-badge" ref={cardRef} style={{ "--badge-bg": TONES[tone].bg, "--badge-ink": TONES[tone].ink } as React.CSSProperties}>
-          <i className="pf-badge-slot" />
-          <div className="pf-badge-top"><b>HAMSTER HUB</b><span>{tag}</span></div>
-          <div className="pf-badge-photo">{avatar ? <img src={avatar} alt="" draggable={false} /> : <UserRound size={46} />}</div>
-          <strong className="pf-badge-nick">{nick}</strong>
-          <span className="pf-badge-name">{name}</span>
-          <div className="pf-badge-foot">{footer}</div>
-        </div>
+      <div className="pf-lanyard-strap" ref={strapRef}>{Array.from({ length: 6 }, (_, index) => <span key={index}>HAMSTER HUB</span>)}</div>
+      <div className="pf-badge" ref={cardRef} style={{ "--badge-bg": TONES[tone].bg, "--badge-ink": TONES[tone].ink } as React.CSSProperties}>
+        <i className="pf-badge-slot" />
+        <div className="pf-badge-top"><b>HAMSTER HUB</b><span>{tag}</span></div>
+        <div className="pf-badge-photo">{avatar ? <img src={avatar} alt="" draggable={false} /> : <UserRound size={46} />}</div>
+        <strong className="pf-badge-nick">{nick}</strong>
+        <span className="pf-badge-name">{name}</span>
+        <div className="pf-badge-foot">{footer}</div>
       </div>
     </div>
   );
@@ -384,9 +420,9 @@ const HAMSTER_INK: Record<string, [string, string]> = {
 };
 const HAMSTER_LETTERS = "HAMSTERHUB#%&@*+=";
 
-/** Pre-draw one sprite: 2 walk frames x 2 facings, letters on pixel tiles. */
+/** Pre-draw one sprite (walk frame 0/1, or 2 = eyes shut) for one facing, letters on pixel tiles. */
 function paintHamster(cell: number, frame: number, flip: boolean, ratio: number) {
-  const rows = [...HAMSTER_BODY, HAMSTER_FEET[frame]];
+  const rows = [...HAMSTER_BODY, HAMSTER_FEET[frame === 1 ? 1 : 0]];
   const sprite = document.createElement("canvas");
   sprite.width = Math.ceil(20 * cell * ratio);
   sprite.height = Math.ceil(rows.length * cell * ratio);
@@ -397,7 +433,8 @@ function paintHamster(cell: number, frame: number, flip: boolean, ratio: number)
   context.textAlign = "center";
   context.textBaseline = "middle";
   rows.forEach((row, rowIndex) => {
-    [...row].forEach((tile, column) => {
+    [...row].forEach((raw, column) => {
+      const tile = frame === 2 && raw === "E" ? "O" : raw;
       const ink = HAMSTER_INK[tile];
       if (!ink) return;
       const left = (flip ? 19 - column : column) * cell;
@@ -409,19 +446,33 @@ function paintHamster(cell: number, frame: number, flip: boolean, ratio: number)
       }
     });
   });
-  // a tiny white glint so the eye reads as an eye
   const eye = (flip ? 3 : 16) * cell;
-  context.fillStyle = "#fff";
-  context.fillRect(eye + (flip ? cell * .5 : cell * .15), 4 * cell + cell * .15, cell * .35, cell * .35);
+  if (frame === 2) {
+    // shut eye: a short dark line
+    context.fillStyle = "#1D1712";
+    context.fillRect(eye, 4 * cell + cell * .55, cell, cell * .25);
+  } else {
+    context.fillStyle = "#fff";
+    context.fillRect(eye + (flip ? cell * .5 : cell * .15), 4 * cell + cell * .15, cell * .35, cell * .35);
+  }
   return sprite;
 }
 
-type Hamster = { x: number; y: number; heading: number; speed: number; rest: number; step: number; flee: number };
+type Hamster = {
+  x: number; y: number; heading: number; speed: number; step: number;
+  mode: "walk" | "sniff" | "sleep" | "eat"; timer: number; flee: number;
+  blink: number; jump: number; jumpSpeed: number; seed: number;
+  emote: { text: string; life: number } | null;
+};
+type Seed = { x: number; y: number; id: number };
+type Puff = { x: number; y: number; life: number; size: number };
 
 /**
- * Pixel hamsters that wander the whole backdrop on their own: they stroll, stop to sniff, turn,
- * run off when the pointer comes close, and steer around elements marked data-hamster-shy.
- * One canvas; pauses off screen, when the tab is hidden, and for reduced motion.
+ * Pixel hamsters living on the backdrop. They stroll, stop to sniff, nap (zZ), blink, hop,
+ * dash off with a "!" when the pointer swipes past, and squeak a heart when clicked.
+ * Click an empty spot to drop a sunflower seed: the nearest one runs over and eats it.
+ * They steer around elements marked data-hamster-shy. One canvas; pauses off screen,
+ * when the tab is hidden, and holds still for reduced motion.
  */
 function AsciiHamsters() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -437,6 +488,9 @@ function AsciiHamsters() {
     let sprites: HTMLCanvasElement[] = [];
     let shy: DOMRect[] = [];
     let herd: Hamster[] = [];
+    let seeds: Seed[] = [];
+    let puffs: Puff[] = [];
+    let seedId = 0;
     let frame = 0;
     let visible = true;
     let tick = 0;
@@ -454,54 +508,163 @@ function AsciiHamsters() {
         return new DOMRect(box.left - origin.left - 12, box.top - origin.top - 12, box.width + 24, box.height + 24);
       });
     };
+    const say = (hamster: Hamster, text: string, life = 60) => { hamster.emote = { text, life }; };
+    const hop = (hamster: Hamster, power = 1) => { if (hamster.jump <= 0) hamster.jumpSpeed = cell * .55 * power; };
     const spawn = (count: number) => {
       herd = [];
       for (let tries = 0; herd.length < count && tries < 400; tries += 1) {
         const x = Math.random() * width;
         const y = Math.random() * height;
-        if (!blocked(x, y)) herd.push({ x, y, heading: Math.random() < .5 ? 0 : Math.PI, speed: 0, rest: Math.random() * 90, step: 0, flee: 0 });
+        if (!blocked(x, y)) herd.push({ x, y, heading: Math.random() < .5 ? 0 : Math.PI, speed: 0, step: 0, mode: "walk", timer: 60 + Math.random() * 120, flee: 0, blink: 60 + Math.random() * 200, jump: 0, jumpSpeed: 0, seed: -1, emote: null });
       }
     };
+    const feet = (hamster: Hamster) => ({ x: hamster.x + size().w / 2, y: hamster.y + size().h });
     const draw = () => {
       context.clearRect(0, 0, width, height);
-      for (const hamster of herd) {
-        const facingLeft = Math.cos(hamster.heading) < 0;
-        const walking = hamster.speed > 0.05;
-        const sprite = sprites[(walking ? Math.floor(hamster.step) % 2 : 0) * 2 + (facingLeft ? 1 : 0)];
-        const bob = walking ? Math.abs(Math.sin(hamster.step * Math.PI)) * cell * .4 : Math.sin(tick / 6) * cell * .12;
-        context.drawImage(sprite, Math.round(hamster.x), Math.round(hamster.y - bob), 20 * cell, 13 * cell);
+      const { w, h } = size();
+      for (const seed of seeds) {
+        context.fillStyle = "#3B2A1E";
+        context.fillRect(seed.x - cell * .5, seed.y - cell, cell, cell * 1.6);
+        context.fillStyle = "#E9DCC6";
+        context.fillRect(seed.x - cell * .12, seed.y - cell * .8, cell * .24, cell * 1.2);
       }
+      for (const puff of puffs) {
+        context.globalAlpha = Math.max(0, puff.life / 24) * .5;
+        context.fillStyle = "#C9AE91";
+        context.fillRect(puff.x - puff.size / 2, puff.y - puff.size / 2, puff.size, puff.size);
+      }
+      context.globalAlpha = 1;
+      for (const hamster of [...herd].sort((a, b) => a.y - b.y)) {
+        const facingLeft = Math.cos(hamster.heading) < 0;
+        const walking = hamster.speed > 0.08 && hamster.mode === "walk";
+        const shut = hamster.mode === "sleep" || hamster.blink < 6;
+        const sprite = sprites[(shut ? 2 : walking ? Math.floor(hamster.step) % 2 : 0) * 2 + (facingLeft ? 1 : 0)];
+        const base = feet(hamster);
+        // ground shadow
+        context.fillStyle = "rgba(29, 23, 18, .12)";
+        context.beginPath();
+        context.ellipse(base.x, base.y - cell * .3, w * .36 * (1 - Math.min(hamster.jump, 30) / 90), cell * .7, 0, 0, Math.PI * 2);
+        context.fill();
+        // squash and stretch: bouncy steps, breathing while asleep, quick nods while sniffing, chewing while eating
+        let squash = 0;
+        if (walking) squash = Math.sin(hamster.step * Math.PI * 2) * .06;
+        else if (hamster.mode === "sleep") squash = Math.sin(tick / 22) * .035;
+        else if (hamster.mode === "sniff") squash = Math.sin(tick / 2.5) * .03;
+        else if (hamster.mode === "eat") squash = Math.sin(tick / 2) * .05;
+        if (hamster.jump > 0) squash = -.08;
+        const bob = walking ? Math.abs(Math.sin(hamster.step * Math.PI)) * cell * .5 : 0;
+        const tilt = walking ? Math.sin(hamster.heading) * (facingLeft ? -.18 : .18) : hamster.mode === "sniff" ? Math.sin(tick / 9) * .05 : 0;
+        context.save();
+        context.translate(base.x, base.y - hamster.jump - bob);
+        context.rotate(tilt);
+        context.scale(1 + squash, 1 - squash);
+        context.drawImage(sprite, -w / 2, -h, w, h);
+        context.restore();
+        if (hamster.emote) {
+          const rise = (60 - hamster.emote.life) * .25;
+          const bx = base.x + (facingLeft ? -w * .3 : w * .3);
+          const by = hamster.y - hamster.jump - cell * 1.5 - rise;
+          context.globalAlpha = Math.min(1, hamster.emote.life / 15);
+          context.font = `700 ${Math.round(cell * 1.9)}px var(--pf-display), "Kanit", sans-serif`;
+          const textWidth = context.measureText(hamster.emote.text).width;
+          context.fillStyle = "#fff";
+          context.strokeStyle = "#1D1712";
+          context.lineWidth = 2;
+          context.fillRect(bx - textWidth / 2 - cell, by - cell * 1.6, textWidth + cell * 2, cell * 3);
+          context.strokeRect(bx - textWidth / 2 - cell, by - cell * 1.6, textWidth + cell * 2, cell * 3);
+          context.fillStyle = hamster.emote.text === "♥" ? "#E8476A" : "#1D1712";
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.fillText(hamster.emote.text, bx, by);
+          context.globalAlpha = 1;
+        }
+      }
+    };
+    const settle = (hamster: Hamster) => {
+      const roll = Math.random();
+      if (roll < .55) { hamster.mode = "sniff"; hamster.timer = 50 + Math.random() * 70; if (Math.random() < .4) say(hamster, Math.random() < .5 ? "?" : "♪"); }
+      else if (roll < .75) { hamster.mode = "sleep"; hamster.timer = 240 + Math.random() * 260; }
+      else { hop(hamster, .8); hamster.timer = 30; hamster.heading += Math.PI; }
     };
     const move = (hamster: Hamster) => {
       const { w, h } = size();
-      const dx = hamster.x + w / 2 - pointer.x;
-      const dy = hamster.y + h / 2 - pointer.y;
-      if (dx * dx + dy * dy < 150 * 150) { hamster.heading = Math.atan2(dy, dx) + (Math.random() - .5) * .6; hamster.flee = 50; hamster.rest = 0; }
-      if (hamster.rest > 0) { hamster.rest -= 1; hamster.speed *= .8; return; }
-      const target = hamster.flee > 0 ? 3.2 : 0.9;
-      if (hamster.flee > 0) hamster.flee -= 1;
+      hamster.blink -= 1;
+      if (hamster.blink < 0) hamster.blink = 90 + Math.random() * 240;
+      if (hamster.emote) { hamster.emote.life -= 1; if (hamster.emote.life <= 0) hamster.emote = null; }
+      if (hamster.jump > 0 || hamster.jumpSpeed > 0) {
+        hamster.jump += hamster.jumpSpeed;
+        hamster.jumpSpeed -= cell * .07;
+        if (hamster.jump <= 0) { hamster.jump = 0; hamster.jumpSpeed = 0; }
+      }
+      if (hamster.mode === "sleep" && tick % 50 === 0) say(hamster, "z", 50);
+      // go for a seed if one is waiting and nobody has claimed it
+      if (hamster.seed < 0 && hamster.mode !== "eat" && seeds.length) {
+        const claimed = new Set(herd.map((other) => other.seed));
+        const free = seeds.filter((seed) => !claimed.has(seed.id));
+        const near = free.sort((a, b) => Math.hypot(a.x - feet(hamster).x, a.y - feet(hamster).y) - Math.hypot(b.x - feet(hamster).x, b.y - feet(hamster).y))[0];
+        if (near && herd.filter((other) => other.seed < 0).sort((a, b) => Math.hypot(near.x - feet(a).x, near.y - feet(a).y) - Math.hypot(near.x - feet(b).x, near.y - feet(b).y))[0] === hamster) {
+          hamster.seed = near.id;
+          hamster.mode = "walk";
+          say(hamster, "!", 40);
+          hop(hamster);
+        }
+      }
+      const seed = seeds.find((item) => item.id === hamster.seed);
+      if (hamster.seed >= 0 && !seed) hamster.seed = -1;
+      if (hamster.mode === "eat") {
+        hamster.speed *= .7;
+        if ((hamster.timer -= 1) <= 0) { hamster.mode = "walk"; hamster.timer = 120; say(hamster, "♥", 50); hop(hamster, .7); }
+        return;
+      }
+      if (hamster.mode !== "walk") {
+        hamster.speed *= .8;
+        if ((hamster.timer -= 1) <= 0) { if (hamster.mode === "sleep") hop(hamster, .6); hamster.mode = "walk"; hamster.timer = 120 + Math.random() * 200; }
+        return;
+      }
+      let target = .9;
+      if (seed) {
+        const mouth = { x: hamster.x + (Math.cos(hamster.heading) < 0 ? 0 : w), y: hamster.y + h * .55 };
+        const dx = seed.x - (hamster.x + w / 2);
+        const dy = seed.y - (hamster.y + h);
+        hamster.heading = Math.atan2(dy, dx);
+        target = 2.4;
+        if (Math.hypot(seed.x - mouth.x, seed.y - mouth.y) < w * .45 || Math.hypot(dx, dy) < w * .4) {
+          seeds = seeds.filter((item) => item.id !== seed.id);
+          hamster.seed = -1;
+          hamster.mode = "eat";
+          hamster.timer = 70;
+          say(hamster, "หม่ำ", 70);
+          return;
+        }
+      } else if (hamster.flee > 0) {
+        target = 3.4;
+        hamster.flee -= 1;
+        if (tick % 3 === 0) puffs.push({ x: feet(hamster).x - Math.cos(hamster.heading) * w * .4, y: feet(hamster).y - 2, life: 24, size: cell * (.6 + Math.random() * .6) });
+      } else {
+        hamster.heading += (Math.random() - .5) * .16;
+        hamster.heading = Math.atan2(Math.sin(hamster.heading) * .55, Math.cos(hamster.heading));
+        if ((hamster.timer -= 1) <= 0) { settle(hamster); return; }
+      }
       hamster.speed += (target - hamster.speed) * .08;
-      hamster.heading += (Math.random() - .5) * .16;
-      // mostly sideways: hamsters scurry, they don't fly
-      hamster.heading = Math.atan2(Math.sin(hamster.heading) * .55, Math.cos(hamster.heading));
       const nx = hamster.x + Math.cos(hamster.heading) * hamster.speed;
       const ny = hamster.y + Math.sin(hamster.heading) * hamster.speed;
       if (blocked(nx, ny)) {
         hamster.heading += Math.PI * (.6 + Math.random() * .8);
         hamster.speed *= .4;
+        if (seed) { seeds = seeds.filter((item) => item.id !== seed.id); hamster.seed = -1; say(hamster, "?", 40); }
         if (blocked(hamster.x, hamster.y)) { hamster.x = Math.min(Math.max(hamster.x, 0), width - w); hamster.y = Math.min(Math.max(hamster.y + 2, 0), height - h); }
         return;
       }
       hamster.x = nx;
       hamster.y = ny;
-      hamster.step += hamster.speed * .09;
-      if (hamster.flee <= 0 && Math.random() < .006) hamster.rest = 40 + Math.random() * 120;
+      hamster.step += hamster.speed * .07;
     };
     const step = () => {
       frame = 0;
       tick += 1;
       if (tick % 45 === 0) measure();
       herd.forEach(move);
+      puffs = puffs.filter((puff) => (puff.life -= 1) > 0);
       draw();
       if (visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(step);
     };
@@ -517,15 +680,43 @@ function AsciiHamsters() {
       const nextCell = width < 560 ? 5 : 8;
       if (nextCell !== cell || !sprites.length) {
         cell = nextCell;
-        sprites = [paintHamster(cell, 0, false, ratio), paintHamster(cell, 0, true, ratio), paintHamster(cell, 1, false, ratio), paintHamster(cell, 1, true, ratio)];
+        sprites = [0, 1, 2].flatMap((pose) => [paintHamster(cell, pose, false, ratio), paintHamster(cell, pose, true, ratio)]);
       }
       measure();
       if (!herd.length || herd.some((hamster) => blocked(hamster.x, hamster.y))) spawn(width < 560 ? 2 : 4);
       draw();
     };
-    const onPointer = (event: PointerEvent) => {
+    const local = (event: PointerEvent | MouseEvent) => {
       const origin = stage.getBoundingClientRect();
-      pointer = { x: event.clientX - origin.left, y: event.clientY - origin.top };
+      return { x: event.clientX - origin.left, y: event.clientY - origin.top };
+    };
+    const onPointer = (event: PointerEvent) => {
+      const next = local(event);
+      const swipe = Math.hypot(next.x - pointer.x, next.y - pointer.y);
+      pointer = next;
+      if (swipe < 22 || swipe > 400) return;
+      const { w, h } = size();
+      for (const hamster of herd) {
+        const dx = hamster.x + w / 2 - next.x;
+        const dy = hamster.y + h / 2 - next.y;
+        if (dx * dx + dy * dy > 130 * 130 || hamster.seed >= 0 || hamster.mode === "eat") continue;
+        if (hamster.flee <= 0) { say(hamster, "!", 40); hop(hamster); }
+        hamster.mode = "walk";
+        hamster.flee = 55;
+        hamster.heading = Math.atan2(dy, dx) + (Math.random() - .5) * .6;
+      }
+    };
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("a, button, input, textarea, select, label, [role=tab], .pf-lanyard, .pf-showcase, [data-hamster-shy]")) return;
+      const point = local(event);
+      const { w, h } = size();
+      const hit = herd.find((hamster) => point.x > hamster.x && point.x < hamster.x + w && point.y > hamster.y - hamster.jump && point.y < hamster.y + h);
+      if (hit) { hit.mode = "walk"; hit.flee = 0; hop(hit, 1.3); say(hit, "♥", 60); start(); return; }
+      if (seeds.length >= 6 || blocked(point.x - w / 2, point.y - h)) return;
+      seeds.push({ x: point.x, y: point.y, id: (seedId += 1) });
+      start();
+      if (motion.matches) draw();
     };
     const onLeave = () => { pointer = { x: -999, y: -999 }; };
     const sizeObserver = new ResizeObserver(resize);
@@ -534,6 +725,7 @@ function AsciiHamsters() {
     viewObserver.observe(canvas);
     stage.addEventListener("pointermove", onPointer, { passive: true });
     stage.addEventListener("pointerleave", onLeave);
+    stage.addEventListener("click", onClick);
     document.addEventListener("visibilitychange", start);
     motion.addEventListener("change", start);
     resize();
@@ -544,11 +736,111 @@ function AsciiHamsters() {
       viewObserver.disconnect();
       stage.removeEventListener("pointermove", onPointer);
       stage.removeEventListener("pointerleave", onLeave);
+      stage.removeEventListener("click", onClick);
       document.removeEventListener("visibilitychange", start);
       motion.removeEventListener("change", start);
     };
   }, []);
   return <canvas className="pf-hamsters" ref={canvasRef} aria-hidden="true" />;
+}
+
+/**
+ * Backdrop from the two refs: slow-drifting contour lines (topographic map) over soft warm glows.
+ * A fixed canvas behind the page; about 30 frames a second, stops when the tab is hidden, still for reduced motion.
+ */
+function ContourBackdrop() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const gap = 14;
+    const levels = [-1.8, -1.35, -.9, -.45, 0, .45, .9, 1.35, 1.8];
+    let width = 0;
+    let height = 0;
+    let columns = 0;
+    let rows = 0;
+    let field = new Float32Array(0);
+    let frame = 0;
+    let time = Math.random() * 100;
+    let last = 0;
+    const sample = (x: number, y: number, t: number) =>
+      Math.sin(x * .0062 + Math.sin(y * .0047 + t * .31) * 1.6)
+      + Math.sin(y * .0071 + Math.sin(x * .0053 - t * .23) * 1.4)
+      + .55 * Math.sin((x + y) * .0039 + t * .17);
+    const draw = () => {
+      for (let row = 0; row <= rows; row += 1) for (let column = 0; column <= columns; column += 1) field[row * (columns + 1) + column] = sample(column * gap, row * gap, time);
+      context.clearRect(0, 0, width, height);
+      context.lineWidth = 1;
+      levels.forEach((level, index) => {
+        context.strokeStyle = index === 4 ? "rgba(168, 66, 12, .22)" : "rgba(90, 46, 20, .13)";
+        context.beginPath();
+        for (let row = 0; row < rows; row += 1) {
+          for (let column = 0; column < columns; column += 1) {
+            const at = (r: number, c: number) => field[r * (columns + 1) + c];
+            const a = at(row, column), b = at(row, column + 1), c = at(row + 1, column + 1), d = at(row + 1, column);
+            const kind = (a > level ? 8 : 0) | (b > level ? 4 : 0) | (c > level ? 2 : 0) | (d > level ? 1 : 0);
+            if (kind === 0 || kind === 15) continue;
+            const x = column * gap, y = row * gap;
+            const lerp = (p: number, q: number) => (level - p) / (q - p || 1e-6);
+            const top: [number, number] = [x + gap * lerp(a, b), y];
+            const right: [number, number] = [x + gap, y + gap * lerp(b, c)];
+            const bottom: [number, number] = [x + gap * lerp(d, c), y + gap];
+            const left: [number, number] = [x, y + gap * lerp(a, d)];
+            const segments: Array<[[number, number], [number, number]]> =
+              kind === 1 || kind === 14 ? [[left, bottom]] : kind === 2 || kind === 13 ? [[bottom, right]] : kind === 3 || kind === 12 ? [[left, right]]
+              : kind === 4 || kind === 11 ? [[top, right]] : kind === 5 ? [[left, top], [bottom, right]] : kind === 6 || kind === 9 ? [[top, bottom]]
+              : kind === 7 || kind === 8 ? [[left, top]] : [[top, right], [left, bottom]];
+            for (const [from, to] of segments) { context.moveTo(from[0], from[1]); context.lineTo(to[0], to[1]); }
+          }
+        }
+        context.stroke();
+      });
+    };
+    const step = (now: number) => {
+      frame = requestAnimationFrame(step);
+      if (now - last < 33) return;
+      last = now;
+      time += .012;
+      draw();
+    };
+    const start = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (!motion.matches && !document.hidden) frame = requestAnimationFrame(step);
+    };
+    const resize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      columns = Math.ceil(width / gap);
+      rows = Math.ceil(height / gap);
+      field = new Float32Array((columns + 1) * (rows + 1));
+      draw();
+    };
+    window.addEventListener("resize", resize);
+    document.addEventListener("visibilitychange", start);
+    motion.addEventListener("change", start);
+    resize();
+    start();
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", start);
+      motion.removeEventListener("change", start);
+    };
+  }, []);
+  return (
+    <div className="pf-ambient" aria-hidden="true">
+      <i className="pf-glow pf-glow--a" />
+      <i className="pf-glow pf-glow--b" />
+      <canvas ref={canvasRef} />
+    </div>
+  );
 }
 
 /** "แต่งโปรไฟล์": badge colour + backdrop, previewed live, saved together. */
@@ -653,13 +945,13 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
   return (
     <section className="pf-showcase" aria-label="ผลงานเด่น">
       <div className="pf-feature-blob" aria-hidden="true" />
-      <figure className="pf-sticker pf-sticker--main">
+      <figure className="pf-sticker pf-sticker--main" key={`main-${current.id}`}>
         {image ? <img src={image} alt={current.title} /> : <GraduationCap size={40} />}
         {current.videoUrl ? <ProjectBannerVideo key={`${current.id}:${current.videoUrl}`} project={current} image={image} /> : null}
         <i className="pf-tape" aria-hidden="true" />
       </figure>
-      {second ? <figure className="pf-sticker pf-sticker--small" aria-hidden="true"><img src={second} alt="" /><i className="pf-tape" /></figure> : null}
-      <div className="pf-feature-copy">
+      {second ? <figure className="pf-sticker pf-sticker--small" key={`small-${current.id}`} aria-hidden="true"><img src={second} alt="" /><i className="pf-tape" /></figure> : null}
+      <div className="pf-feature-copy" key={`copy-${current.id}`}>
         <span>{current.role || "ผู้สร้างผลงาน"}</span>
         <h2>{current.title}</h2>
         {meta ? <p>{meta}</p> : null}
@@ -706,36 +998,41 @@ function WorksPanel({ games, onDetails, uploadSlot, readOnly = false }: { games:
 /* ───────────────────────── Skills ───────────────────────── */
 
 const SCORE_LABELS: Array<[keyof NonNullable<AggregateMember["learnerScores"]>, string]> = [
-  ["creative", "ความคิดสร้างสรรค์"],
-  ["power", "ลงมือทำจนเสร็จ"],
+  ["creative", "ไอเดีย"],
+  ["power", "ทำจนเสร็จ"],
   ["spirit", "ไม่ยอมแพ้"],
-  ["communicate", "การสื่อสาร"],
-  ["empathy", "เข้าใจเพื่อนร่วมทีม"],
+  ["communicate", "สื่อสาร"],
+  ["empathy", "ทำงานเป็นทีม"],
 ];
 
 function SkillsSection({ scores, roles, nowBuilding }: { scores?: AggregateMember["learnerScores"]; roles: string[]; nowBuilding?: string }) {
   const bars = SCORE_LABELS
     .map(([key, label]) => ({ label, value: Number(scores?.[key]) }))
-    .filter((bar) => Number.isFinite(bar.value) && bar.value > 0);
+    .filter((bar) => Number.isFinite(bar.value) && bar.value > 0)
+    .sort((a, b) => b.value - a.value);
   const top = Math.max(0, ...bars.map((bar) => bar.value));
   const scale = top <= 5 ? 5 : top <= 10 ? 10 : 100;
   if (!bars.length && roles.length <= 4 && !nowBuilding) return null;
   return (
     <section id="pf-skills" className="pf-section" aria-labelledby="pf-skills-title">
-      <h2 id="pf-skills-title" className="pf-section-title">เก่งอะไร</h2>
-      {nowBuilding ? <p className="pf-now">กำลังสร้าง <strong>{nowBuilding}</strong></p> : null}
+      <div className="pf-section-head">
+        <h2 id="pf-skills-title" className="pf-section-title">เก่งอะไร {bars.length ? <small>คะแนนจากโค้ช</small> : null}</h2>
+        {nowBuilding ? <p className="pf-now"><span>กำลังทำ</span>{nowBuilding}</p> : null}
+      </div>
       {roles.length > 4 ? <ul className="pf-tags" aria-label="บทบาทในผลงาน">{roles.map((role) => <li key={role}>{role}</li>)}</ul> : null}
       {bars.length ? (
         <>
-          <p className="pf-muted-note">คะแนนจากโค้ชที่สอนในคอร์ส เต็ม {scale}</p>
-          <ul className="pf-bars">
-            {bars.map((bar) => (
-              <li key={bar.label}>
-                <span>{bar.label}</span>
-                <b>{Math.round(bar.value * 10) / 10}</b>
-                <i aria-hidden="true"><em style={{ width: `${Math.min(100, (bar.value / scale) * 100)}%` }} /></i>
-              </li>
-            ))}
+          <ul className="pf-scores">
+            {bars.map((bar, index) => {
+              const filled = Math.round((bar.value / scale) * 10);
+              return (
+                <li key={bar.label} className={index === 0 ? "is-top" : undefined} aria-label={`${bar.label} ${Math.round(bar.value * 10) / 10} เต็ม ${scale}`}>
+                  <b aria-hidden="true">{Math.round(bar.value * 10) / 10}<small>/{scale}</small></b>
+                  <span aria-hidden="true">{bar.label}</span>
+                  <i aria-hidden="true">{Array.from({ length: 10 }, (_, pip) => <em key={pip} className={pip < filled ? "on" : undefined} />)}</i>
+                </li>
+              );
+            })}
           </ul>
         </>
       ) : null}
@@ -873,7 +1170,7 @@ function IdentityRow({
         ) : null}
       </div>
       </div>}
-      {share && refCode ? <InviteModal code={refCode} count={invited} onClose={() => setShare(false)} onDetails={() => { setShare(false); onInvites(); }} /> : null}
+      {share && refCode ? createPortal(<InviteModal code={refCode} count={invited} onClose={() => setShare(false)} onDetails={() => { setShare(false); onInvites(); }} />, document.querySelector(".pf-root") ?? document.body) : null}
     </header>
   );
 }
@@ -1446,6 +1743,7 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
     onProfile = true;
     content = (
       <>
+        {backdropMode === "image" ? null : <ContourBackdrop />}
         <div className="pf-stage">
         {backdropMode === "image" ? null : <AsciiHamsters />}
         <section className="pf-hero">
