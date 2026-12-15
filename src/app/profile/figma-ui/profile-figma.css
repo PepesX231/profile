@@ -1086,7 +1086,7 @@ body:has(.navbar-hidden) .pf-tabs { top: 0; }
   background-size: 26px 26px;
 }
 .pf-root[data-backdrop="image"] { background-position: center; background-size: cover; }
-.pf-root[data-backdrop] .navbar.navbar--unified { backdrop-filter: blur(8px); background: color-mix(in srgb, var(--hero-bg, #FFFAF3) 86%, transparent); border-bottom: 0; }
+.pf-root[data-backdrop] .navbar.navbar--unified { background: color-mix(in srgb, var(--hero-bg, #FFFAF3) 95%, transparent); border-bottom: 0; }
 .pf-root[data-backdrop="image"] .pf-hero-info { background: rgba(255, 250, 243, .95); padding: 22px 24px; }
 
 .pf-stage { position: relative; }
@@ -1154,7 +1154,7 @@ body:has(.navbar-hidden) .pf-tabs { top: 0; }
 .pf-root[data-backdrop] { background-attachment: scroll; background-image: none; }
 .pf-ambient { inset: 0; overflow: hidden; pointer-events: none; position: fixed; z-index: 0; }
 .pf-ambient canvas { height: 100%; inset: 0; position: absolute; width: 100%; }
-.pf-glow { filter: blur(24px); height: 70vmax; position: absolute; width: 70vmax; will-change: transform; }
+.pf-glow { contain: strict; height: 70vmax; position: absolute; width: 70vmax; will-change: transform; }
 .pf-glow--a { animation: pf-drift-a 28s ease-in-out infinite alternate; background: radial-gradient(circle at center, rgba(255, 166, 94, .42), rgba(255, 166, 94, 0) 62%); left: -20vmax; top: -18vmax; }
 .pf-glow--b { animation: pf-drift-b 34s ease-in-out infinite alternate; background: radial-gradient(circle at center, rgba(255, 196, 120, .38), rgba(255, 122, 26, .08) 40%, rgba(255, 122, 26, 0) 64%); bottom: -30vmax; right: -24vmax; }
 @keyframes pf-drift-a { to { transform: translate(38vw, 30vh) scale(1.15); } }
@@ -1162,7 +1162,7 @@ body:has(.navbar-hidden) .pf-tabs { top: 0; }
 .pf-stage { z-index: 1; }
 .pf-hamsters { z-index: 0; }
 @media (max-width: 860px) {
-  .pf-root[data-backdrop] .pf-tabs { background-color: color-mix(in srgb, var(--hero-bg, #FFFAF3) 92%, transparent); background-image: none; backdrop-filter: blur(6px); }
+
 }
 
 /* ── featured work: pinned-sticker motion ── */
@@ -1206,7 +1206,7 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
 
 /* ── tab bar: solid when it sticks, so headings never show through it ── */
 .pf-root[data-backdrop] .pf-tabs,
-.pf-tabs { backdrop-filter: blur(10px); background: color-mix(in srgb, var(--hero-bg, #FFFAF3) 97%, transparent); }
+.pf-tabs { background: color-mix(in srgb, var(--hero-bg, #FFFAF3) 97%, transparent); }
 .pf-tabpanel .pf-section { scroll-margin-top: 120px; }
 
 /* ── tools the student makes games with ── */
@@ -1375,3 +1375,195 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
 .pf-root .pf-tabs button:hover { background: rgba(255, 255, 255, .16); color: #fff; }
 .pf-root .pf-tabs button[aria-selected="true"] { background: var(--pf-orange); box-shadow: 0 0 22px rgba(255, 122, 26, .55); color: #fff; }
 .pf-root .pf-tabs button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* ── speed: own layers for the moving canvases, so they don't repaint the page around them ── */
+.pf-ambient canvas, .pf-hamsters, .pf-tabs-silk { contain: strict; }
+
+/* ── featured work, round 3: the picker under the picture shows the real works,
+      so the space under the picture is used and you can see how many works there are ── */
+.pf-showcase .pf-feature-copy { container-type: inline-size; }
+.pf-showcase .pf-feature-copy h2 {
+  font-size: min(clamp(30px, 3.4vw, 54px), calc(100cqi / (var(--chars, 8) * .66)));
+  hyphens: none; overflow-wrap: normal; text-wrap: balance; word-break: normal;
+}
+.pf-thumbs-count { color: rgba(255, 255, 255, .8); flex-basis: 100%; font: 600 12px/1 var(--pf-mono); letter-spacing: .1em; margin: 0 0 2px; text-transform: uppercase; }
+.pf-thumbs-count b { color: #fff; font-size: 15px; }
+.pf-showcase .pf-showcase-thumbs { align-items: flex-end; flex-wrap: wrap; }
+.pf-showcase .pf-showcase-thumbs button {
+  aspect-ratio: 3 / 2; background: #fff; border: 4px solid #fff; border-bottom-width: 9px; border-radius: 2px;
+  box-shadow: 0 10px 18px -10px rgba(0, 0, 0, .6); height: auto; opacity: .78; padding: 0; rotate: var(--tilt); width: 66px;
+  transition: opacity .2s, scale .25s cubic-bezier(.2, 1.4, .3, 1), translate .25s cubic-bezier(.2, 1.4, .3, 1), rotate .25s;
+}
+.pf-showcase .pf-showcase-thumbs button:hover { opacity: 1; translate: 0 -4px; }
+.pf-showcase .pf-showcase-thumbs button[aria-pressed="true"] { border-color: #fff; opacity: 1; rotate: 0deg; scale: 1.18; translate: 0 -6px; z-index: 1; }
+.pf-showcase .pf-showcase-thumbs button img { display: block; height: 100%; object-fit: cover; width: 100%; }
+.pf-showcase .pf-thumb-timer { background: var(--blob, var(--pf-orange)); bottom: -6px; height: 3px; }
+
+@media (min-width: 561px) {
+  /* picker sits in the blob's lower right, under the picture; the copy gets the whole left side */
+  .pf-showcase .pf-showcase-thumbs { bottom: 34px; gap: 10px; justify-content: flex-end; left: auto; max-width: 42%; right: 34px; }
+  .pf-showcase .pf-thumbs-count { text-align: right; }
+  .pf-showcase .pf-feature-copy { bottom: 40px; }
+  .pf-showcase .pf-feature-copy--out { padding-bottom: 50px; }
+}
+@media (min-width: 1101px) {
+  .pf-showcase .pf-showcase-thumbs { max-width: 46%; }
+}
+@media (max-width: 560px) {
+  .pf-showcase .pf-showcase-thumbs { gap: 10px; right: clamp(24px, 3vw, 36px); }
+  .pf-showcase .pf-showcase-thumbs button { width: 58px; }
+  .pf-showcase .pf-feature-copy { bottom: 108px; }
+}
+.pf-thumbs-count b { background: none; padding: 0; }
+.pf-showcase .pf-feature-copy h2 { font-size: min(clamp(30px, 3.4vw, 54px), calc(100cqi / (var(--chars, 8) * .6))); }
+@media (min-width: 561px) {
+  .pf-showcase .pf-showcase-thumbs { flex-wrap: wrap; gap: 8px; max-width: 52%; }
+  .pf-showcase .pf-showcase-thumbs button { width: 58px; }
+}
+/* the picker is a fanned hand of polaroids: they overlap a little, so 4-6 works fit under the picture on one row */
+@media (min-width: 561px) {
+  .pf-showcase .pf-showcase-thumbs { flex-wrap: nowrap; gap: 0; max-width: none; padding-top: 22px; }
+  .pf-showcase .pf-thumbs-count { position: absolute; right: 0; top: 0; }
+  .pf-showcase .pf-showcase-thumbs button { box-sizing: border-box; flex: none; width: 76px; }
+  .pf-showcase .pf-showcase-thumbs button + button { margin-left: -14px; }
+  .pf-showcase .pf-showcase-thumbs button:hover { z-index: 2; }
+}
+@media (min-width: 1101px) {
+  .pf-shot { top: 3%; }
+  .pf-showcase .pf-showcase-thumbs button { width: 80px; }
+}
+
+/* ══════════ round 3: ink cards ══════════
+   The white boxes become warm-black cards with cream text and orange accents (Hamster Hub's ink + orange).
+   Contrast stays high, so they read as easily as before. */
+.pf-root {
+  --ink-card: linear-gradient(165deg, #2A1F17 0%, #1D1712 55%, #17110D 100%);
+  --ink-line: rgba(255, 190, 140, .16);
+  --ink-text: #FFF4E8;
+  --ink-muted: rgba(255, 236, 220, .68);
+}
+/* a small orange pixel on the top-left corner of every ink card */
+.pf-ink-pixel, .pf-stats, .pf-scores li, .pf-tools li, .pf-reviews li, .pf-work-grid button { position: relative; }
+.pf-stats::before, .pf-scores li::before, .pf-tools li::before, .pf-reviews li::before, .pf-work-grid button::before {
+  background: var(--pf-orange); box-shadow: 8px 0 0 rgba(255, 122, 26, .45), 0 8px 0 rgba(255, 122, 26, .45);
+  content: ""; height: 8px; left: -1px; pointer-events: none; position: absolute; top: -1px; width: 8px; z-index: 2;
+}
+
+/* profile numbers */
+.pf-stats { background: var(--ink-card); border: 1px solid var(--ink-line); border-radius: 0; box-shadow: 0 18px 32px -22px rgba(29, 23, 18, .8); }
+.pf-stats dt { color: var(--ink-muted); }
+.pf-stats dd { color: var(--ink-text); }
+.pf-stats dd small, .pf-stats small { color: var(--ink-muted); }
+
+/* all works */
+.pf-work-grid button { background: var(--ink-card); border: 1px solid var(--ink-line); border-radius: 0; color: var(--ink-text); transition: box-shadow .25s, transform .25s, border-color .25s; }
+.pf-work-grid button:hover { border-color: rgba(255, 122, 26, .7); box-shadow: 0 0 0 1px rgba(255, 122, 26, .35), 0 22px 36px -18px rgba(255, 122, 26, .55); }
+.pf-work-grid strong { color: var(--ink-text); }
+.pf-work-grid small { color: var(--ink-muted); }
+.pf-work-cover { overflow: hidden; }
+.pf-work-cover img { transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.pf-work-grid button:hover .pf-work-cover img { transform: scale(1.06); }
+
+/* tools */
+.pf-tools h3 { color: var(--pf-ink); }
+.pf-tools li { background: var(--ink-card); border: 1px solid var(--ink-line); color: var(--ink-text); transition: border-color .2s, transform .2s; }
+.pf-tools li:hover { border-color: rgba(255, 122, 26, .6); transform: translateY(-2px); }
+.pf-tools li b { color: var(--ink-text); }
+.pf-tools li small { color: var(--ink-muted); }
+.pf-tools em { color: #FFB27A; }
+.pf-tool-mark { box-shadow: 0 0 0 1px rgba(255, 255, 255, .12); }
+
+/* coach scores: pips light up one by one when the tab opens */
+.pf-scores li { background: var(--ink-card); border: 1px solid var(--ink-line); color: var(--ink-text); }
+.pf-scores b { color: var(--ink-text); }
+.pf-scores b small { color: var(--ink-muted); }
+.pf-scores em { background: rgba(255, 255, 255, .1); }
+.pf-scores em.on { animation: pf-pip .35s cubic-bezier(.2, 1.4, .3, 1) both; background: var(--pf-orange); box-shadow: 0 0 8px rgba(255, 122, 26, .6); }
+.pf-scores em:nth-child(2) { animation-delay: 40ms; } .pf-scores em:nth-child(3) { animation-delay: 80ms; }
+.pf-scores em:nth-child(4) { animation-delay: 120ms; } .pf-scores em:nth-child(5) { animation-delay: 160ms; }
+.pf-scores em:nth-child(6) { animation-delay: 200ms; } .pf-scores em:nth-child(7) { animation-delay: 240ms; }
+.pf-scores em:nth-child(8) { animation-delay: 280ms; } .pf-scores em:nth-child(9) { animation-delay: 320ms; }
+.pf-scores em:nth-child(10) { animation-delay: 360ms; }
+@keyframes pf-pip { from { opacity: 0; transform: scaleY(.2); } to { opacity: 1; transform: scaleY(1); } }
+.pf-scores li.is-top { background: linear-gradient(160deg, #FF8A2E, #F06A10); border-color: transparent; }
+.pf-scores li.is-top::before { background: #fff; box-shadow: 8px 0 0 rgba(255, 255, 255, .5), 0 8px 0 rgba(255, 255, 255, .5); }
+.pf-scores li.is-top b, .pf-scores li.is-top b small { color: #fff; }
+.pf-scores li.is-top em { background: rgba(255, 255, 255, .3); }
+.pf-scores li.is-top em.on { background: #fff; box-shadow: 0 0 8px rgba(255, 255, 255, .7); }
+
+/* coach reviews: a dark note with a big orange quote mark */
+.pf-reviews li { background: var(--ink-card); border: 1px solid var(--ink-line); border-radius: 0; color: var(--ink-text); overflow: hidden; padding: 26px 22px 18px; }
+.pf-reviews li::after { color: var(--pf-orange); content: "\201C"; font: 800 110px/1 var(--pf-display); opacity: .28; pointer-events: none; position: absolute; right: 14px; top: -8px; }
+.pf-root .pf-review-from { color: #FFB27A; }
+.pf-root .pf-review-text { color: var(--ink-text); font-size: 16px !important; position: relative; z-index: 1; }
+.pf-reviews small { color: var(--ink-muted); }
+
+/* courses: ink cards with a slowly turning aurora edge */
+.pf-course-list > li { background: none; box-shadow: 0 18px 34px -22px rgba(29, 23, 18, .8); color: var(--ink-text); isolation: isolate; overflow: hidden; position: relative; }
+.pf-course-list > li::before {
+  animation: pf-aurora-spin 9s linear infinite; aspect-ratio: 1;
+  background: conic-gradient(from 0deg, #3EE6C1, #47B8FF, #8A5CFF, #FF5FA2, #FF7A1A, #FFB347, #3EE6C1);
+  content: ""; left: 50%; opacity: .85; pointer-events: none; position: absolute; top: 50%; translate: -50% -50%; width: 160%; z-index: -2;
+}
+.pf-course-list > li:nth-child(2n)::before { animation-direction: reverse; animation-duration: 11s; }
+.pf-course-list > li::after {
+  background: radial-gradient(120% 80% at 100% 0%, rgba(62, 230, 193, .14), transparent 55%), radial-gradient(90% 70% at 0% 100%, rgba(138, 92, 255, .16), transparent 60%), var(--ink-card);
+  content: ""; inset: 2px; pointer-events: none; position: absolute; z-index: -1;
+}
+@keyframes pf-aurora-spin { to { rotate: 360deg; } }
+.pf-course-list > li.is-on { background: none; box-shadow: 0 0 0 1px rgba(62, 230, 193, .3), 0 24px 44px -20px rgba(138, 92, 255, .55); }
+.pf-course-list h3 { color: var(--ink-text); }
+.pf-course-meta { color: var(--ink-muted); }
+.pf-course-gains li { background: rgba(62, 230, 193, .12); color: #9FF3DF; }
+.pf-course-actions small { color: #FFB27A; }
+.pf-course-list .pf-pill--line { background: transparent; border-color: rgba(255, 244, 232, .55); color: var(--ink-text); }
+.pf-course-list .pf-pill--line:hover { background: var(--ink-text); border-color: var(--ink-text); color: var(--pf-ink); }
+.pf-course-list .pf-pill--ink { background: var(--pf-orange); border-color: var(--pf-orange); color: #fff; }
+.pf-course-list .pf-pill--ink:hover { background: #FF8F3F; }
+
+/* aurora along the course picture cut */
+.pf-wave-lines { display: none; }
+.pf-aurora { fill: none; height: 100%; inset: 0; overflow: visible; pointer-events: none; position: absolute; width: 100%; will-change: transform, opacity; }
+.pf-aurora path { stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pf-aurora--wide { animation: pf-aurora-a 7s ease-in-out infinite alternate; filter: blur(14px); opacity: .75; }
+.pf-aurora--wide path { stroke-width: 38px; }
+.pf-aurora--mid { animation: pf-aurora-b 9s ease-in-out infinite alternate; filter: blur(8px); opacity: .7; }
+.pf-aurora--mid path { stroke-width: 18px; }
+.pf-aurora--core { animation: pf-aurora-c 5s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px rgba(62, 230, 193, .9)); }
+.pf-aurora--core path { stroke-width: 2.5px; }
+@keyframes pf-aurora-a { from { opacity: .55; transform: translate(-1.5%, 4px); } to { opacity: .9; transform: translate(1.5%, -6px); } }
+@keyframes pf-aurora-b { from { opacity: .45; transform: translate(2%, -3px); } to { opacity: .85; transform: translate(-2%, 7px); } }
+@keyframes pf-aurora-c { from { opacity: .7; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .pf-course-list > li::before, .pf-aurora, .pf-scores em.on { animation: none; }
+}
+
+/* ══════════ round 3: phones ══════════
+   Shorter top: a smaller badge, the numbers as one full-width strip, and the small buttons side by side,
+   so the featured work shows up sooner when you scroll. */
+@media (max-width: 560px) {
+  .pf-hero-badge { height: 262px; }
+  .pf-lanyard { transform: scale(.6); }
+  .pf-hero-inner { gap: 4px; padding-bottom: 40px; }
+  .pf-hero-info .pf-identity-line { font-size: 15px; }
+  .pf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; padding: 12px 14px; width: 100%; }
+  .pf-stats dd { font-size: 22px; }
+  .pf-hero-info .pf-tags { display: inline-flex; margin: 12px 8px 0 0; vertical-align: middle; }
+  .pf-hero-info .pf-tags li { align-items: center; display: inline-flex; min-height: 40px; }
+  .pf-look { margin: 12px 0 0; vertical-align: middle; }
+  .pf-look > .pf-pill { min-height: 44px; }
+  .pf-hero-info .pf-invite-cta { display: flex; margin-top: 10px; min-height: 48px; width: 100%; }
+  .pf-hero-info .pf-invite-cta > span { flex: 1; }
+  .pf-showcase { margin-top: 14px; }
+  /* tabs: equal widths, big enough for a thumb */
+  .pf-root .pf-tabs-inner [role="tab"] { flex: 1 1 0; justify-content: center; min-height: 44px; }
+  .pf-section-title { font-size: 26px; }
+  .pf-scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-scores li.is-top { grid-column: 1 / -1; }
+  .pf-tools ul { grid-template-columns: 1fr; }
+  .pf-reviews { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .pf-root .pf-tabs-inner { gap: 4px; padding-left: 12px; padding-right: 12px; }
+  .pf-root .pf-tabs-inner [role="tab"] { font-size: 14px; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+}

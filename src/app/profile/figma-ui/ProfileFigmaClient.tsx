@@ -470,7 +470,18 @@ type Hamster = {
  * The tab bar draws the hamster as a hologram when it walks into the bar. The hamster canvas
  * leaves this painter here each frame; the bar calls it with its own offset and canvas.
  */
-const hamsterHologram: { paint: ((context: CanvasRenderingContext2D, dx: number, dy: number) => void) | null; stage: HTMLElement | null } = { paint: null, stage: null };
+const hamsterHologram: {
+  paint: ((context: CanvasRenderingContext2D, dx: number, dy: number) => void) | null;
+  /** Is any hamster inside a strip that starts dy below the stage's top and is this tall? */
+  hits: ((dy: number, height: number) => boolean) | null;
+  stage: HTMLElement | null;
+} = { paint: null, hits: null, stage: null };
+
+/** What the hamster leaves behind as it walks: a few pixels and code characters that float up and fade. */
+type TrailBit = { x: number; y: number; life: number; glyph: string; color: string };
+const TRAIL_GLYPHS = ["■", "■", "■", "0", "1", "<", ">", "{", "}", ";", "/", "="];
+const TRAIL_COLORS = ["#FF7A1A", "#FF7A1A", "#1D1712", "#C9A24A"];
+const TRAIL_LIFE = 54;
 
 /** A sprite redrawn as a cyan hologram: brightness kept, every other pixel row dimmed like scan lines. */
 function hologramOf(sprite: HTMLCanvasElement, cellPx: number) {
@@ -523,6 +534,10 @@ function AsciiHamsters() {
     let herd: Hamster[] = [];
     let seeds: Seed[] = [];
     let puffs: Puff[] = [];
+    let bits: TrailBit[] = [];
+    // Only the spots drawn last frame are wiped, not the whole canvas (it is as tall as the page).
+    let dirty: number[] = [];
+    const mark = (x: number, y: number, w: number, h: number) => { dirty.push(x - 2, y - 2, w + 4, h + 4); };
     let seedId = 0;
     let frame = 0;
     let visible = true;
@@ -553,8 +568,26 @@ function AsciiHamsters() {
     };
     const feet = (hamster: Hamster) => ({ x: hamster.x + size().w / 2, y: hamster.y + size().h });
     const draw = () => {
-      context.clearRect(0, 0, width, height);
+      for (let i = 0; i < dirty.length; i += 4) context.clearRect(dirty[i], dirty[i + 1], dirty[i + 2], dirty[i + 3]);
+      dirty = [];
+      const { w, h } = size();
+      for (const bit of bits) {
+        context.globalAlpha = Math.max(0, bit.life / TRAIL_LIFE) * .75;
+        context.fillStyle = bit.color;
+        if (bit.glyph === "■") {
+          context.fillRect(bit.x, bit.y, cell * .7, cell * .7);
+          mark(bit.x, bit.y, cell, cell);
+        } else {
+          context.font = `700 ${Math.round(cell * 1.6)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+          context.textAlign = "left";
+          context.textBaseline = "top";
+          context.fillText(bit.glyph, bit.x, bit.y);
+          mark(bit.x, bit.y, cell * 1.6, cell * 2);
+        }
+      }
+      context.globalAlpha = 1;
       for (const seed of seeds) {
+        mark(seed.x - cell, seed.y - cell * 1.2, cell * 2, cell * 2);
         context.fillStyle = "#3B2A1E";
         context.fillRect(seed.x - cell * .5, seed.y - cell, cell, cell * 1.6);
         context.fillStyle = "#E9DCC6";
@@ -564,9 +597,16 @@ function AsciiHamsters() {
         context.globalAlpha = Math.max(0, puff.life / 24) * .5;
         context.fillStyle = "#C9AE91";
         context.fillRect(puff.x - puff.size / 2, puff.y - puff.size / 2, puff.size, puff.size);
+        mark(puff.x - puff.size / 2, puff.y - puff.size / 2, puff.size, puff.size);
       }
       context.globalAlpha = 1;
-      for (const hamster of [...herd].sort((a, b) => a.y - b.y)) paintHamsterOn(context, hamster, sprites, true);
+      for (const hamster of [...herd].sort((a, b) => a.y - b.y)) {
+        paintHamsterOn(context, hamster, sprites, true);
+        // room for spin, squash, the jump and the speech bubble above
+        const base = feet(hamster);
+        mark(base.x - w * 1.1 - 40, base.y - hamster.jump - h * 1.3 - cell * 7 - 24, w * 2.2 + 80, hamster.jump + h * 1.3 + cell * 9 + 24);
+        for (const ghost of hamster.trail) mark(ghost.x, ghost.y, w, h);
+      }
     };
     /** One hamster: afterimages, shadow, the sprite with squash and spin, and its speech bubble. */
     const paintHamsterOn = (context: CanvasRenderingContext2D, hamster: Hamster, set: HTMLCanvasElement[], withShadow: boolean) => {
@@ -727,23 +767,46 @@ function AsciiHamsters() {
       hamster.x = nx;
       hamster.y = ny;
       hamster.step += hamster.speed * .07;
+      if (hamster.speed > .5 && tick % (hamster.zoom > 0 ? 3 : 9) === 0 && bits.length < 24) {
+        const foot = feet(hamster);
+        bits.push({
+          x: foot.x - Math.cos(hamster.heading) * w * .45 + (Math.random() - .5) * cell * 2,
+          y: foot.y - cell * (1 + Math.random() * 5),
+          life: TRAIL_LIFE,
+          glyph: TRAIL_GLYPHS[Math.floor(Math.random() * TRAIL_GLYPHS.length)],
+          color: TRAIL_COLORS[Math.floor(Math.random() * TRAIL_COLORS.length)],
+        });
+      }
     };
-    const step = () => {
+    // A fixed 60 steps a second, so hamsters walk at the same speed on 60, 120 and 144 Hz screens,
+    // and a fast screen doesn't do double the work.
+    let lastTime = -1;
+    let owed = 0;
+    const step = (now: number) => {
       frame = 0;
-      tick += 1;
-      if (tick % 45 === 0) measure();
-      herd.forEach(move);
-      puffs = puffs.filter((puff) => (puff.life -= 1) > 0);
-      draw();
+      owed += lastTime < 0 ? 1000 / 60 : Math.min(now - lastTime, 100);
+      lastTime = now;
+      let moved = false;
+      while (owed >= 1000 / 60 - .5) {
+        owed -= 1000 / 60;
+        tick += 1;
+        if (tick % 45 === 0) measure();
+        herd.forEach(move);
+        puffs = puffs.filter((puff) => (puff.life -= 1) > 0);
+        bits = bits.filter((bit) => { bit.y -= .35; return (bit.life -= 1) > 0; });
+        moved = true;
+      }
+      if (moved) draw();
       if (visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(step);
     };
-    const start = () => { if (!frame && !motion.matches && visible && !document.hidden) frame = requestAnimationFrame(step); };
+    const start = () => { if (!frame && !motion.matches && visible && !document.hidden) { lastTime = -1; owed = 0; frame = requestAnimationFrame(step); } };
     const resize = () => {
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       width = stage.clientWidth;
       height = stage.clientHeight;
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
+      dirty = [];
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       context.imageSmoothingEnabled = false;
       const nextCell = width < 560 ? 5 : 8;
@@ -800,6 +863,10 @@ function AsciiHamsters() {
     const sizeObserver = new ResizeObserver(resize);
     sizeObserver.observe(stage);
     hamsterHologram.stage = stage;
+    hamsterHologram.hits = (dy, stripHeight) => herd.some((hamster) => {
+      const top = hamster.y - hamster.jump - cell * 2 + dy;
+      return top < stripHeight && hamster.y + size().h + dy > 0;
+    });
     hamsterHologram.paint = (target, dx, dy) => {
       target.save();
       target.translate(dx, dy);
@@ -818,6 +885,7 @@ function AsciiHamsters() {
     return () => {
       cancelAnimationFrame(frame);
       hamsterHologram.paint = null;
+      hamsterHologram.hits = null;
       hamsterHologram.stage = null;
       sizeObserver.disconnect();
       viewObserver.disconnect();
@@ -856,40 +924,48 @@ function ContourBackdrop() {
       Math.sin(x * .0062 + Math.sin(y * .0047 + t * .31) * 1.6)
       + Math.sin(y * .0071 + Math.sin(x * .0053 - t * .23) * 1.4)
       + .55 * Math.sin((x + y) * .0039 + t * .17);
+    // Marching squares, written so a frame allocates nothing (the old version made small arrays per cell,
+    // which kept the garbage collector busy and made the page stutter). The picture is the same.
     const draw = () => {
-      for (let row = 0; row <= rows; row += 1) for (let column = 0; column <= columns; column += 1) field[row * (columns + 1) + column] = sample(column * gap, row * gap, time);
+      const stride = columns + 1;
+      for (let row = 0; row <= rows; row += 1) for (let column = 0; column <= columns; column += 1) field[row * stride + column] = sample(column * gap, row * gap, time);
       context.clearRect(0, 0, width, height);
       context.lineWidth = 1;
-      levels.forEach((level, index) => {
+      for (let index = 0; index < levels.length; index += 1) {
+        const level = levels[index];
         context.strokeStyle = index === 4 ? "rgba(168, 66, 12, .22)" : "rgba(90, 46, 20, .13)";
         context.beginPath();
         for (let row = 0; row < rows; row += 1) {
+          const top = row * stride, below = top + stride, y = row * gap;
           for (let column = 0; column < columns; column += 1) {
-            const at = (r: number, c: number) => field[r * (columns + 1) + c];
-            const a = at(row, column), b = at(row, column + 1), c = at(row + 1, column + 1), d = at(row + 1, column);
+            const a = field[top + column], b = field[top + column + 1], c = field[below + column + 1], d = field[below + column];
             const kind = (a > level ? 8 : 0) | (b > level ? 4 : 0) | (c > level ? 2 : 0) | (d > level ? 1 : 0);
             if (kind === 0 || kind === 15) continue;
-            const x = column * gap, y = row * gap;
-            const lerp = (p: number, q: number) => (level - p) / (q - p || 1e-6);
-            const top: [number, number] = [x + gap * lerp(a, b), y];
-            const right: [number, number] = [x + gap, y + gap * lerp(b, c)];
-            const bottom: [number, number] = [x + gap * lerp(d, c), y + gap];
-            const left: [number, number] = [x, y + gap * lerp(a, d)];
-            const segments: Array<[[number, number], [number, number]]> =
-              kind === 1 || kind === 14 ? [[left, bottom]] : kind === 2 || kind === 13 ? [[bottom, right]] : kind === 3 || kind === 12 ? [[left, right]]
-              : kind === 4 || kind === 11 ? [[top, right]] : kind === 5 ? [[left, top], [bottom, right]] : kind === 6 || kind === 9 ? [[top, bottom]]
-              : kind === 7 || kind === 8 ? [[left, top]] : [[top, right], [left, bottom]];
-            for (const [from, to] of segments) { context.moveTo(from[0], from[1]); context.lineTo(to[0], to[1]); }
+            const x = column * gap;
+            const tx = x + gap * ((level - a) / (b - a || 1e-6));
+            const ry = y + gap * ((level - b) / (c - b || 1e-6));
+            const bx = x + gap * ((level - d) / (c - d || 1e-6));
+            const ly = y + gap * ((level - a) / (d - a || 1e-6));
+            switch (kind) {
+              case 1: case 14: context.moveTo(x, ly); context.lineTo(bx, y + gap); break;
+              case 2: case 13: context.moveTo(bx, y + gap); context.lineTo(x + gap, ry); break;
+              case 3: case 12: context.moveTo(x, ly); context.lineTo(x + gap, ry); break;
+              case 4: case 11: context.moveTo(tx, y); context.lineTo(x + gap, ry); break;
+              case 5: context.moveTo(x, ly); context.lineTo(tx, y); context.moveTo(bx, y + gap); context.lineTo(x + gap, ry); break;
+              case 6: case 9: context.moveTo(tx, y); context.lineTo(bx, y + gap); break;
+              case 7: case 8: context.moveTo(x, ly); context.lineTo(tx, y); break;
+              default: context.moveTo(tx, y); context.lineTo(x + gap, ry); context.moveTo(x, ly); context.lineTo(bx, y + gap); // 10
+            }
           }
         }
         context.stroke();
-      });
+      }
     };
     const step = (now: number) => {
       frame = requestAnimationFrame(step);
-      if (now - last < 33) return;
+      if (now - last < 50) return;
       last = now;
-      time += .012;
+      time += .018; // 20 frames a second at the same drift speed as before
       draw();
     };
     const start = () => {
@@ -1026,9 +1102,9 @@ function TabSilk() {
       }
       context.globalCompositeOperation = "source-over";
       const stage = hamsterHologram.stage;
-      if (hamsterHologram.paint && stage) {
-        const from = stage.getBoundingClientRect();
-        const to = bar.getBoundingClientRect();
+      const from = stage?.getBoundingClientRect();
+      const to = from ? bar.getBoundingClientRect() : null;
+      if (hamsterHologram.paint && from && to && hamsterHologram.hits?.(from.top - to.top, height)) {
         context.save();
         context.globalAlpha = .82 + Math.sin(now / 41) * .12;
         context.shadowColor = "rgba(110, 235, 255, .9)";
@@ -1113,6 +1189,11 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
 /* ───────────────────────── Works ───────────────────────── */
 
 const TILTS = [-4, 3, -2, 4, -3, 2];
+
+/** Letters in the title's longest word, so the big title can shrink to fit instead of breaking a word in two. */
+function longestWord(title: string) {
+  return Math.max(4, ...title.split(/\s+/).map((word) => [...word].length));
+}
 
 const SHOWCASE_SECONDS = 5;
 const BLOB_FALLBACK = "#FF7A1A";
@@ -1245,21 +1326,22 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
       {leaving ? (
         <div className="pf-feature-copy pf-feature-copy--out" key={`copy-out-${leaving.key}`} aria-hidden="true">
           <span>{leaving.role}</span>
-          <h2>{leaving.title}</h2>
+          <h2 style={{ "--chars": longestWord(leaving.title) } as React.CSSProperties}>{leaving.title}</h2>
           {leaving.meta ? <p>{leaving.meta}</p> : null}
         </div>
       ) : null}
       <div className="pf-feature-copy" key={`copy-${current.id}`} data-hamster-shy>
         <span>{current.role || "ผู้สร้างผลงาน"}</span>
-        <h2>{current.title}</h2>
+        <h2 style={{ "--chars": longestWord(current.title) } as React.CSSProperties}>{current.title}</h2>
         {meta ? <p>{meta}</p> : null}
         <button type="button" className="pf-pill pf-pill--ink" onClick={() => onDetails(current.id)}>เปิดดูผลงานนี้</button>
       </div>
       {works.length > 1 ? (
         <div className="pf-showcase-thumbs" role="group" aria-label={`เลือกผลงานเด่น จาก ${works.length} ชิ้น`}>
+          <p className="pf-thumbs-count" aria-hidden="true">ผลงาน <b>{index + 1}</b>/{works.length}</p>
           {works.map((game, gameIndex) => (
             <button type="button" key={game.id} aria-pressed={gameIndex === index} aria-label={game.title} title={game.title} style={{ "--tilt": `${TILTS[gameIndex % TILTS.length]}deg` } as React.CSSProperties} onClick={() => choose(gameIndex)}>
-              {game.iconSrc || game.posterSrc ? <img src={game.iconSrc || game.posterSrc} alt="" /> : <span>{game.title.slice(0, 1)}</span>}
+              {game.posterSrc || game.iconSrc ? <img src={game.posterSrc || game.iconSrc} alt="" /> : <span>{game.title.slice(0, 1)}</span>}
               {gameIndex === index ? (
                 <i className="pf-thumb-timer" key={`timer-${current.id}`} style={{ animationDuration: `${SHOWCASE_SECONDS}s` }} aria-hidden="true" onAnimationEnd={() => choose((index + 1) % works.length)} />
               ) : null}
@@ -1351,7 +1433,6 @@ function SkillsSection({ scores, roles, nowBuilding, tools = [] }: { scores?: Ag
     <section id="pf-skills" className="pf-section" aria-labelledby="pf-skills-title">
       <div className="pf-section-head">
         <h2 id="pf-skills-title" className="pf-section-title">เก่งอะไร {bars.length ? <small>คะแนนจากโค้ช</small> : null}</h2>
-        {nowBuilding ? <p className="pf-now"><span>กำลังทำ</span>{nowBuilding}</p> : null}
       </div>
       {tools.length ? (
         <div className="pf-tools">
@@ -1618,6 +1699,11 @@ function courseGains(row: EnrollmentRow, games: MemberGameAppearance[], member: 
 const SKYLINE = [0.86, 1, 0.72, 0.94, 0.8, 0.98, 0.76];
 /** The skyline's bottom cut, left to right, in 0..1 box units; drawn back right to left to close the clip. */
 const WAVE_BACK = "C0.62,0.56 0.3,1.04 0,0.92";
+const AURORA = [
+  { id: "wide", drop: .07, colors: ["#3EE6C1", "#47B8FF", "#8A5CFF", "#FF5FA2", "#FF7A1A"] },
+  { id: "mid", drop: .1, colors: ["#8A5CFF", "#3EE6C1", "#FFB347", "#FF5FA2"] },
+  { id: "core", drop: .065, colors: ["#B9FFF0", "#E6DBFF", "#FFE2C2"] },
+];
 const WAVE_LINE = (drop: number) => `M0,${0.92 + drop} C0.3,${1.04 + drop} 0.62,${0.56 + drop} 1,${0.70 + drop}`;
 
 /**
@@ -1646,10 +1732,17 @@ function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, on
               </button>
             ))}
           </div>
-          <svg className="pf-wave-lines" viewBox="0 0 1 1" preserveAspectRatio="none">
-            <path d={WAVE_LINE(.045)} pathLength={1} />
-            <path d={WAVE_LINE(.095)} pathLength={1} />
-          </svg>
+          {/* aurora along the cut: three soft ribbons, each its own layer that only fades and drifts (cheap to animate) */}
+          {AURORA.map((ribbon) => (
+            <svg key={ribbon.id} className={`pf-aurora pf-aurora--${ribbon.id}`} viewBox="0 0 1 1" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id={`pf-aurora-${ribbon.id}`} x1="0" x2="1" y1="0" y2="0">
+                  {ribbon.colors.map((color, stop) => <stop key={stop} offset={stop / (ribbon.colors.length - 1)} stopColor={color} />)}
+                </linearGradient>
+              </defs>
+              <path d={WAVE_LINE(ribbon.drop)} stroke={`url(#pf-aurora-${ribbon.id})`} />
+            </svg>
+          ))}
         </div>
       ) : null}
       <ol className="pf-course-list" id="pf-course-list" aria-labelledby="pf-course-title">
