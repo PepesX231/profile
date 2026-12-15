@@ -51,7 +51,7 @@ export const ENROLLMENTS = COURSES.map((c, i) => ({
 }));
 
 const NAMES = ["ฟ้า", "ต้น", "มายด์", "บอส", "เจน", "นนท์", "พลอย", "เก่ง"];
-const friend = (k: number) => ({ nick: NAMES[k], avatar: k % 3 === 2 ? "" : `/mock/avatar-${k + 1}.svg`, status: k === 4 ? "pending" : "confirmed" });
+const friend = (k: number) => ({ nick: NAMES[k], avatar: k % 3 === 2 ? "" : `/mock/avatar-${(k % 7) + 1}.svg`, status: k === 4 ? "pending" : "confirmed" });
 
 export const REFERRALS = {
   success: true,
