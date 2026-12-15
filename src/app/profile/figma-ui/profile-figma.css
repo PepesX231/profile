@@ -1231,84 +1231,147 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
 .pf-skyline-row button.is-on { filter: none; flex-grow: 2.2; }
 .pf-skyline-row button.is-on img { transform: scale(1.06); }
 @keyframes pf-rise-up { from { opacity: 0; transform: translateY(40%); } to { opacity: 1; transform: none; } }
-.pf-leaves { fill: none; height: 100%; inset: 0; overflow: visible; pointer-events: none; position: absolute; width: 100%; }
-.pf-leaves path { animation: pf-draw 2.4s .4s cubic-bezier(.4, 0, .2, 1) both; stroke: #C9A24A; stroke-dasharray: 1600; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-.pf-leaves path:nth-child(even) { stroke: var(--pf-orange); }
-.pf-leaves path:nth-child(n+3) { animation-delay: 1s; }
-@keyframes pf-draw { from { stroke-dashoffset: 1600; } to { stroke-dashoffset: 0; } }
+/* the two thin lines follow the wave cut exactly (same curve, nudged down) and draw themselves in */
+.pf-skyline { margin-bottom: clamp(40px, 5vw, 64px); }
+.pf-wave-lines { fill: none; height: 100%; inset: 0; overflow: visible; pointer-events: none; position: absolute; width: 100%; }
+.pf-wave-lines path { animation: pf-draw-line 1.6s .5s cubic-bezier(.4, 0, .2, 1) forwards; stroke: #C9A24A; stroke-dasharray: 1; stroke-dashoffset: 1; stroke-linecap: round; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.pf-wave-lines path + path { animation-delay: .8s; stroke: var(--pf-orange); }
+@keyframes pf-draw-line { to { stroke-dashoffset: 0; } }
 
-.pf-course-list { counter-reset: course; display: grid; gap: 0 48px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
-.pf-course-list > li { align-items: start; animation: pf-up .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.3s + var(--i) * 50ms); border-top: 1px solid rgba(29, 23, 18, .14); display: grid; gap: 16px; grid-template-columns: 44px minmax(0, 1fr) auto; padding: 18px 0; transition: background .2s; }
-.pf-course-list > li.is-on { background: linear-gradient(90deg, rgba(255, 122, 26, .08), transparent); }
-.pf-course-no { color: var(--pf-orange); font: 800 26px/1 var(--pf-display); }
-.pf-course-main h3 { font: 700 20px/1.2 var(--pf-display); margin: 0 0 4px; }
-.pf-course-meta { color: var(--pf-muted); display: flex; flex-wrap: wrap; font-size: 13px !important; gap: 4px 14px; margin: 0; }
-.pf-course-gains { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; }
-.pf-course-gains li { background: var(--pf-ink); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 9px; }
-.pf-course-actions { display: grid; gap: 4px; justify-items: end; }
-.pf-course-actions .pf-pill { font-size: 13px; min-height: 36px; padding: 7px 14px; white-space: nowrap; }
-.pf-course-actions small { color: var(--pf-muted); font-size: 12px; }
+/* courses as roomy cards: picture, name, date and price, what they got, the next step */
+.pf-course-list { display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0; }
+.pf-course-list > li {
+  align-items: start;
+  animation: pf-up .5s cubic-bezier(.2, .8, .2, 1) both;
+  animation-delay: calc(.3s + var(--i) * 50ms);
+  background: rgba(255, 255, 255, .82);
+  box-shadow: 0 12px 30px -24px rgba(29, 23, 18, .55);
+  display: grid;
+  gap: 10px 18px;
+  grid-template-columns: 112px minmax(0, 1fr);
+  padding: 16px;
+  transition: background .2s, box-shadow .2s, transform .2s;
+}
+.pf-course-list > li.is-on { background: #fff; box-shadow: 0 20px 38px -24px rgba(29, 23, 18, .6); transform: translateY(-3px); }
+.pf-course-pic { align-items: center; aspect-ratio: 1; background: var(--pf-peach); border: 0; color: var(--pf-orange-ink); cursor: pointer; display: flex; grid-row: span 2; justify-content: center; overflow: hidden; padding: 0; width: 112px; }
+.pf-course-pic img { height: 100%; object-fit: cover; transition: transform .4s cubic-bezier(.2, .8, .2, 1); width: 100%; }
+.pf-course-list > li.is-on .pf-course-pic img { transform: scale(1.06); }
+.pf-course-main h3 { font: 700 22px/1.25 var(--pf-display); margin: 2px 0 6px; overflow-wrap: anywhere; }
+.pf-course-meta { color: #5C534B; display: flex; flex-wrap: wrap; font-size: 15px !important; gap: 4px 16px; margin: 0; }
+.pf-course-gains { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 12px 0 0; padding: 0; }
+.pf-course-gains li { align-items: center; background: #FFF1E3; color: #8A3D00; display: inline-flex; font-size: 14px; font-weight: 600; gap: 5px; padding: 5px 10px; }
+.pf-course-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 14px; grid-column: 2; }
+.pf-course-actions .pf-pill { font-size: 14px; min-height: 42px; padding: 9px 18px; white-space: nowrap; }
+.pf-course-actions small { color: #8A3D00; font-size: 14px; font-weight: 600; }
 @media (max-width: 860px) { .pf-course-list { grid-template-columns: 1fr; } }
 @media (max-width: 560px) {
   .pf-skyline-row { gap: 3px; }
-  .pf-course-list > li { grid-template-columns: 34px minmax(0, 1fr); }
-  .pf-course-actions { grid-column: 2; justify-items: start; }
+  .pf-course-list > li { grid-template-columns: 84px minmax(0, 1fr); }
+  .pf-course-pic { grid-row: auto; width: 84px; }
+  .pf-course-main h3 { font-size: 19px; }
+  .pf-course-actions { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pf-skyline-row button, .pf-leaves path, .pf-course-list > li { animation: none; }
+  .pf-skyline-row button, .pf-course-list > li { animation: none; }
+  .pf-wave-lines path { animation: none; stroke-dashoffset: 0; }
 }
-/* ── featured work polish: tilt toward the pointer, sheen, peel off / slap on, auto-advance timer ── */
-.pf-showcase { --mx: 0; --my: 0; z-index: 2; }
-.pf-showcase .pf-sticker--main {
-  overflow: visible;
-  transform: perspective(900px) rotateY(calc(var(--mx) * 14deg)) rotateX(calc(var(--my) * -12deg)) rotate(6deg);
-  transition: transform .35s cubic-bezier(.2, .8, .2, 1);
-}
-.pf-showcase:hover .pf-sticker--main { transform: perspective(900px) rotateY(calc(var(--mx) * 14deg)) rotateX(calc(var(--my) * -12deg)) rotate(3deg) translateY(-4px); }
-.pf-sticker-shine {
-  background: linear-gradient(115deg, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, .55) 48%, rgba(255, 220, 180, .35) 54%, rgba(255, 255, 255, 0) 66%);
-  background-position: calc(50% - var(--mx) * 160%) 0;
-  background-size: 300% 100%;
-  inset: 7px;
-  mix-blend-mode: soft-light;
-  pointer-events: none;
-  position: absolute;
-  transition: background-position .35s cubic-bezier(.2, .8, .2, 1);
-}
-.pf-showcase:not(:hover) .pf-sticker-shine { animation: pf-sheen 4s 1s ease-in-out infinite; }
-@keyframes pf-sheen { 0%, 100% { background-position: 110% 0; } 50% { background-position: -10% 0; } }
 
-/* the old sticker peels away up and to the right */
-.pf-showcase .pf-sticker--out { animation: pf-peel .5s cubic-bezier(.5, 0, .75, 0) forwards; pointer-events: none; transform-origin: 90% 0; z-index: 2; }
-@keyframes pf-peel {
-  0% { opacity: 1; rotate: 0deg; translate: 0 0; }
-  35% { opacity: 1; rotate: -6deg; translate: -6px 6px; }
-  100% { opacity: 0; rotate: 24deg; translate: 90px -70px; }
-}
-/* the new one slaps down: a quick white ring where it lands */
-.pf-slap {
-  animation: pf-slap-ring .55s .38s ease-out both;
-  border: 3px solid #fff;
-  pointer-events: none;
-  position: absolute;
-  right: -1%;
-  top: 0;
+/* ── tools: brand logos on brand-colour tiles ── */
+.pf-tool-mark img { display: block; height: 24px; width: 24px; }
+.pf-tools ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.pf-tools em { margin-left: auto; }
+
+/* ── featured work: big picture on a blob in the work's own colour; fly in, slide out ── */
+.pf-showcase { --mx: 0; --my: 0; z-index: 2; }
+.pf-showcase .pf-feature-blob { background-color: var(--blob, var(--pf-orange)); transition: background-color .8s cubic-bezier(.4, 0, .2, 1); }
+.pf-shot {
+  animation: pf-fly-in .8s cubic-bezier(.2, .9, .25, 1.1) both, pf-float 6s .8s ease-in-out infinite;
   aspect-ratio: 4 / 3;
-  width: 54%;
-  z-index: 2;
+  background: #fff;
+  box-shadow: 0 30px 50px -24px rgba(0, 0, 0, .6);
+  margin: 0;
+  padding: 7px;
+  position: absolute;
+  right: -3%;
+  top: 6%;
+  transform: perspective(900px) rotateY(calc(var(--mx) * 14deg)) rotateX(calc(var(--my) * -12deg)) rotate(5deg);
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1);
+  width: 60%;
+  z-index: 3;
 }
-@keyframes pf-slap-ring { from { opacity: .9; rotate: 6deg; scale: 1; } to { opacity: 0; rotate: 6deg; scale: 1.14; } }
+.pf-showcase:hover .pf-shot { transform: perspective(900px) rotateY(calc(var(--mx) * 14deg)) rotateX(calc(var(--my) * -12deg)) rotate(2deg) translateY(-4px); }
+.pf-shot > img { display: block; height: 100%; object-fit: cover; width: 100%; }
+.pf-shot .pf-banner-video { height: calc(100% - 14px); inset: 7px; position: absolute; width: calc(100% - 14px); }
+.pf-shot .pf-banner-playback { bottom: 14px; height: 34px; left: 14px; width: 34px; }
+.pf-shot-shine { background: linear-gradient(115deg, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, .55) 48%, rgba(255, 220, 180, .35) 54%, rgba(255, 255, 255, 0) 66%); background-position: calc(50% - var(--mx) * 160%) 0; background-size: 300% 100%; inset: 7px; mix-blend-mode: soft-light; pointer-events: none; position: absolute; transition: background-position .35s cubic-bezier(.2, .8, .2, 1); }
+.pf-showcase:not(:hover) .pf-shot-shine { animation: pf-sheen 4s 1s ease-in-out infinite; }
+@keyframes pf-sheen { 0%, 100% { background-position: 110% 0; } 50% { background-position: -10% 0; } }
+@keyframes pf-fly-in {
+  0% { filter: blur(8px); opacity: 0; rotate: 24deg; scale: .6; translate: 160px -120px; }
+  55% { filter: blur(0); opacity: 1; }
+  78% { rotate: -2deg; scale: 1.03; translate: -8px 6px; }
+  100% { rotate: 0deg; scale: 1; translate: 0 0; }
+}
+.pf-showcase .pf-shot--out { animation: pf-fly-out .55s cubic-bezier(.5, 0, .75, 0) forwards; pointer-events: none; z-index: 2; }
+@keyframes pf-fly-out { to { filter: blur(8px); opacity: 0; rotate: -18deg; scale: .75; translate: -240px 110px; } }
+
+.pf-showcase .pf-feature-copy { bottom: 84px; right: 57%; text-shadow: 0 2px 16px rgba(0, 0, 0, .18); z-index: 4; }
+.pf-showcase .pf-feature-copy h2 { font-size: clamp(30px, 3.2vw, 50px); }
+.pf-showcase .pf-feature-copy > span { color: rgba(255, 255, 255, .78); }
+.pf-showcase .pf-feature-copy p { color: rgba(255, 255, 255, .88); }
+.pf-showcase .pf-feature-copy > * { animation: pf-copy-in .6s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes pf-copy-in { from { filter: blur(5px); opacity: 0; translate: 70px 0; } to { filter: blur(0); opacity: 1; translate: 0 0; } }
+.pf-showcase .pf-feature-copy--out { padding-bottom: 62px; pointer-events: none; z-index: 3; }
+.pf-showcase .pf-feature-copy--out > * { animation: pf-copy-out .45s cubic-bezier(.5, 0, .75, 0) both; animation-delay: 0s; }
+@keyframes pf-copy-out { to { filter: blur(5px); opacity: 0; translate: -90px 0; } }
+
+.pf-bits { inset: 22px 16px 10px 0; pointer-events: none; position: absolute; z-index: 2; }
+.pf-bits i {
+  animation: pf-bit-in .7s var(--d) cubic-bezier(.2, .9, .25, 1.2) both, pf-bit-float 5s calc(var(--d) + .7s) ease-in-out infinite alternate;
+  background: #fff;
+  box-shadow: 0 8px 14px -6px rgba(0, 0, 0, .35);
+  height: var(--s);
+  left: var(--x);
+  position: absolute;
+  top: var(--y);
+  width: var(--s);
+}
+.pf-bits i:nth-child(2) { background: color-mix(in srgb, var(--blob, #FF7A1A) 45%, #fff); }
+.pf-bits i:nth-child(3) { background: #1D1712; }
+@keyframes pf-bit-in { from { opacity: 0; rotate: 90deg; scale: .4; translate: var(--from-x) var(--from-y); } to { opacity: 1; rotate: 0deg; scale: 1; translate: 0 0; } }
+@keyframes pf-bit-float { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(-12px) rotate(25deg); } }
 
 /* timer bar on the chosen thumb; it pauses while the pointer is over the work */
 .pf-showcase-thumbs button { position: relative; }
-.pf-thumb-timer { animation: pf-timer linear both; background: var(--pf-orange); bottom: 0; height: 4px; left: 0; position: absolute; transform-origin: 0 50%; width: 100%; }
+.pf-thumb-timer { animation: pf-timer linear both; background: #fff; bottom: 0; height: 4px; left: 0; position: absolute; transform-origin: 0 50%; width: 100%; }
 @keyframes pf-timer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .pf-showcase:hover .pf-thumb-timer, .pf-showcase:focus-within .pf-thumb-timer { animation-play-state: paused; }
 
-@media (max-width: 560px) { .pf-slap { right: 2%; width: 62%; } .pf-showcase { margin-top: 30px; } }
+/* wide screens: the picture pops out past the blob's top right, so it can be big and still clear the title */
+@media (min-width: 1101px) {
+  .pf-shot { right: -7%; top: -4%; width: 62%; }
+  .pf-showcase .pf-feature-copy { right: 58%; }
+}
+@media (min-width: 561px) and (max-width: 1100px) {
+  .pf-shot { width: 52%; }
+  .pf-showcase .pf-feature-copy { right: 50%; }
+}
+@media (max-width: 560px) {
+  .pf-showcase { height: 470px; margin-top: 30px; }
+  .pf-shot { right: 0; top: 0; width: 76%; }
+  .pf-showcase .pf-feature-copy { bottom: 76px; right: 24px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .pf-sticker-shine, .pf-slap, .pf-showcase .pf-sticker--out { animation: none !important; }
-  .pf-showcase .pf-sticker--out { display: none; }
-  /* no timer, so the work only changes when someone picks one */
+  .pf-shot, .pf-shot-shine, .pf-bits i, .pf-showcase .pf-feature-copy > * { animation: none !important; }
+  .pf-showcase .pf-shot--out, .pf-showcase .pf-feature-copy--out { display: none; }
   .pf-thumb-timer { animation: none !important; display: none; }
 }
+
+/* ── tab bar: a dark strip with drifting silk light (drawn by TabSilk); the hamster turns into a hologram here ── */
+.pf-root .pf-tabs, .pf-root[data-backdrop] .pf-tabs { backdrop-filter: none; background: #150F0B; overflow: hidden; }
+.pf-tabs-silk { height: 100%; inset: 0; pointer-events: none; position: absolute; width: 100%; z-index: 0; }
+.pf-tabs-inner { position: relative; z-index: 1; }
+.pf-root .pf-tabs button { background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .8); }
+.pf-root .pf-tabs button:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+.pf-root .pf-tabs button[aria-selected="true"] { background: var(--pf-orange); box-shadow: 0 0 22px rgba(255, 122, 26, .55); color: #fff; }
+.pf-root .pf-tabs button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

@@ -463,7 +463,39 @@ type Hamster = {
   mode: "walk" | "sniff" | "sleep" | "eat"; timer: number; flee: number;
   blink: number; jump: number; jumpSpeed: number; seed: number;
   emote: { text: string; life: number } | null;
+  spin: number; spinSpeed: number; zoom: number; trail: Array<{ x: number; y: number }>;
 };
+
+/**
+ * The tab bar draws the hamster as a hologram when it walks into the bar. The hamster canvas
+ * leaves this painter here each frame; the bar calls it with its own offset and canvas.
+ */
+const hamsterHologram: { paint: ((context: CanvasRenderingContext2D, dx: number, dy: number) => void) | null; stage: HTMLElement | null } = { paint: null, stage: null };
+
+/** A sprite redrawn as a cyan hologram: brightness kept, every other pixel row dimmed like scan lines. */
+function hologramOf(sprite: HTMLCanvasElement, cellPx: number) {
+  const holo = document.createElement("canvas");
+  holo.width = sprite.width;
+  holo.height = sprite.height;
+  const context = holo.getContext("2d");
+  const source = sprite.getContext("2d");
+  if (!context || !source || !sprite.width) return holo;
+  const picture = source.getImageData(0, 0, sprite.width, sprite.height);
+  const { data } = picture;
+  const row = Math.max(1, Math.round(cellPx / 2));
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const y = Math.floor(i / 4 / sprite.width);
+    const light = (data[i] * .3 + data[i + 1] * .59 + data[i + 2] * .11) / 255;
+    const scan = Math.floor(y / row) % 2 ? .45 : 1;
+    data[i] = 80 + light * 150;
+    data[i + 1] = 220 + light * 35;
+    data[i + 2] = 255;
+    data[i + 3] = (110 + light * 145) * scan;
+  }
+  context.putImageData(picture, 0, 0);
+  return holo;
+}
 type Seed = { x: number; y: number; id: number };
 type Puff = { x: number; y: number; life: number; size: number };
 
@@ -486,6 +518,7 @@ function AsciiHamsters() {
     let height = 0;
     let cell = 8;
     let sprites: HTMLCanvasElement[] = [];
+    let holograms: HTMLCanvasElement[] = []; // the same sprites as holograms, drawn by the tab bar
     let shy: DOMRect[] = [];
     let herd: Hamster[] = [];
     let seeds: Seed[] = [];
@@ -515,13 +548,12 @@ function AsciiHamsters() {
       for (let tries = 0; herd.length < count && tries < 400; tries += 1) {
         const x = Math.random() * width;
         const y = Math.random() * height;
-        if (!blocked(x, y)) herd.push({ x, y, heading: Math.random() < .5 ? 0 : Math.PI, speed: 0, step: 0, mode: "walk", timer: 60 + Math.random() * 120, flee: 0, blink: 60 + Math.random() * 200, jump: 0, jumpSpeed: 0, seed: -1, emote: null });
+        if (!blocked(x, y)) herd.push({ x, y, heading: Math.random() < .5 ? 0 : Math.PI, speed: 0, step: 0, mode: "walk", timer: 60 + Math.random() * 120, flee: 0, blink: 60 + Math.random() * 200, jump: 0, jumpSpeed: 0, seed: -1, emote: null, spin: 0, spinSpeed: 0, zoom: 0, trail: [] });
       }
     };
     const feet = (hamster: Hamster) => ({ x: hamster.x + size().w / 2, y: hamster.y + size().h });
     const draw = () => {
       context.clearRect(0, 0, width, height);
-      const { w, h } = size();
       for (const seed of seeds) {
         context.fillStyle = "#3B2A1E";
         context.fillRect(seed.x - cell * .5, seed.y - cell, cell, cell * 1.6);
@@ -534,17 +566,31 @@ function AsciiHamsters() {
         context.fillRect(puff.x - puff.size / 2, puff.y - puff.size / 2, puff.size, puff.size);
       }
       context.globalAlpha = 1;
-      for (const hamster of [...herd].sort((a, b) => a.y - b.y)) {
+      for (const hamster of [...herd].sort((a, b) => a.y - b.y)) paintHamsterOn(context, hamster, sprites, true);
+    };
+    /** One hamster: afterimages, shadow, the sprite with squash and spin, and its speech bubble. */
+    const paintHamsterOn = (context: CanvasRenderingContext2D, hamster: Hamster, set: HTMLCanvasElement[], withShadow: boolean) => {
+      {
+        const { w, h } = size();
         const facingLeft = Math.cos(hamster.heading) < 0;
         const walking = hamster.speed > 0.08 && hamster.mode === "walk";
         const shut = hamster.mode === "sleep" || hamster.blink < 6;
-        const sprite = sprites[(shut ? 2 : walking ? Math.floor(hamster.step) % 2 : 0) * 2 + (facingLeft ? 1 : 0)];
+        const sprite = set[(shut ? 2 : walking ? Math.floor(hamster.step) % 2 : 0) * 2 + (facingLeft ? 1 : 0)];
+        if (!sprite) return;
         const base = feet(hamster);
+        // afterimages while doing zoomies
+        hamster.trail.forEach((ghost, ghostIndex) => {
+          context.globalAlpha = (ghostIndex + 1) / (hamster.trail.length + 1) * .35;
+          context.drawImage(sprite, ghost.x, ghost.y, w, h);
+        });
+        context.globalAlpha = 1;
         // ground shadow
-        context.fillStyle = "rgba(29, 23, 18, .12)";
-        context.beginPath();
-        context.ellipse(base.x, base.y - cell * .3, w * .36 * (1 - Math.min(hamster.jump, 30) / 90), cell * .7, 0, 0, Math.PI * 2);
-        context.fill();
+        if (withShadow) {
+          context.fillStyle = "rgba(29, 23, 18, .12)";
+          context.beginPath();
+          context.ellipse(base.x, base.y - cell * .3, w * .36 * (1 - Math.min(hamster.jump, 30) / 90), cell * .7, 0, 0, Math.PI * 2);
+          context.fill();
+        }
         // squash and stretch: bouncy steps, breathing while asleep, quick nods while sniffing, chewing while eating
         let squash = 0;
         if (walking) squash = Math.sin(hamster.step * Math.PI * 2) * .06;
@@ -557,6 +603,12 @@ function AsciiHamsters() {
         context.save();
         context.translate(base.x, base.y - hamster.jump - bob);
         context.rotate(tilt);
+        if (hamster.spin) {
+          // backflip turns around the middle of the body
+          context.translate(0, -h / 2);
+          context.rotate(facingLeft ? hamster.spin : -hamster.spin);
+          context.translate(0, h / 2);
+        }
         context.scale(1 + squash, 1 - squash);
         context.drawImage(sprite, -w / 2, -h, w, h);
         context.restore();
@@ -594,8 +646,22 @@ function AsciiHamsters() {
       if (hamster.jump > 0 || hamster.jumpSpeed > 0) {
         hamster.jump += hamster.jumpSpeed;
         hamster.jumpSpeed -= cell * .07;
-        if (hamster.jump <= 0) { hamster.jump = 0; hamster.jumpSpeed = 0; }
+        hamster.spin += hamster.spinSpeed;
+        if (hamster.jump <= 0) {
+          hamster.jump = 0; hamster.jumpSpeed = 0;
+          if (hamster.spinSpeed) {
+            // stuck the landing: a little dust ring
+            hamster.spin = 0; hamster.spinSpeed = 0;
+            for (let k = 0; k < 6; k += 1) puffs.push({ x: feet(hamster).x + (k - 2.5) * cell * 1.2, y: feet(hamster).y - 2, life: 24, size: cell * (.5 + Math.random() * .6) });
+            say(hamster, "เป๊ะ!", 50);
+          }
+        }
       }
+      if (hamster.zoom > 0) {
+        hamster.zoom -= 1;
+        hamster.trail.push({ x: hamster.x, y: hamster.y - hamster.jump });
+        if (hamster.trail.length > 6) hamster.trail.shift();
+      } else if (hamster.trail.length) hamster.trail.shift();
       if (hamster.mode === "sleep" && tick % 50 === 0) say(hamster, "z", 50);
       // go for a seed if one is waiting and nobody has claimed it
       if (hamster.seed < 0 && hamster.mode !== "eat" && seeds.length) {
@@ -636,6 +702,9 @@ function AsciiHamsters() {
           say(hamster, "หม่ำ", 70);
           return;
         }
+      } else if (hamster.zoom > 0) {
+        target = 6;
+        if (hamster.zoom % 14 === 0) hamster.heading += (Math.random() < .5 ? -1 : 1) * (1.2 + Math.random());
       } else if (hamster.flee > 0) {
         target = 3.4;
         hamster.flee -= 1;
@@ -681,9 +750,10 @@ function AsciiHamsters() {
       if (nextCell !== cell || !sprites.length) {
         cell = nextCell;
         sprites = [0, 1, 2].flatMap((pose) => [paintHamster(cell, pose, false, ratio), paintHamster(cell, pose, true, ratio)]);
+        holograms = sprites.map((sprite) => hologramOf(sprite, cell * ratio));
       }
       measure();
-      if (!herd.length || herd.some((hamster) => blocked(hamster.x, hamster.y))) spawn(width < 560 ? 2 : 4);
+      if (!herd.length || herd.some((hamster) => blocked(hamster.x, hamster.y))) spawn(1);
       draw();
     };
     const local = (event: PointerEvent | MouseEvent) => {
@@ -712,7 +782,15 @@ function AsciiHamsters() {
       const point = local(event);
       const { w, h } = size();
       const hit = herd.find((hamster) => point.x > hamster.x && point.x < hamster.x + w && point.y > hamster.y - hamster.jump && point.y < hamster.y + h);
-      if (hit) { hit.mode = "walk"; hit.flee = 0; hop(hit, 1.3); say(hit, "♥", 60); start(); return; }
+      if (hit) {
+        hit.mode = "walk"; hit.flee = 0;
+        const roll = Math.random();
+        if (roll < .4 && hit.jump <= 0) { hit.jumpSpeed = cell * .95; hit.spinSpeed = (Math.PI * 2) / 26; say(hit, "ฮึบ!", 30); }
+        else if (roll < .75) { hit.zoom = 70; hit.heading = Math.random() * Math.PI * 2; say(hit, "ซิ่ง!", 50); }
+        else { hop(hit, 1.3); say(hit, "♥", 60); }
+        start();
+        return;
+      }
       if (seeds.length >= 6 || blocked(point.x - w / 2, point.y - h)) return;
       seeds.push({ x: point.x, y: point.y, id: (seedId += 1) });
       start();
@@ -721,6 +799,13 @@ function AsciiHamsters() {
     const onLeave = () => { pointer = { x: -999, y: -999 }; };
     const sizeObserver = new ResizeObserver(resize);
     sizeObserver.observe(stage);
+    hamsterHologram.stage = stage;
+    hamsterHologram.paint = (target, dx, dy) => {
+      target.save();
+      target.translate(dx, dy);
+      for (const hamster of herd) paintHamsterOn(target, hamster, holograms, false);
+      target.restore();
+    };
     const viewObserver = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; start(); });
     viewObserver.observe(canvas);
     stage.addEventListener("pointermove", onPointer, { passive: true });
@@ -732,6 +817,8 @@ function AsciiHamsters() {
     start();
     return () => {
       cancelAnimationFrame(frame);
+      hamsterHologram.paint = null;
+      hamsterHologram.stage = null;
       sizeObserver.disconnect();
       viewObserver.disconnect();
       stage.removeEventListener("pointermove", onPointer);
@@ -892,6 +979,105 @@ function LookPicker({ value, onPreview, onSave }: { value: Look; onPreview: (loo
 
 /* ───────────────────────── Tabs (Fastwork-style: one panel at a time) ───────────────────────── */
 
+/**
+ * Behind the tab bar: a dark strip with silky threads of warm light that slowly fold and drift.
+ * When the hamster walks into the strip it is drawn here as a flickering pixel hologram.
+ * About 30 frames a second, only while on screen; one still frame for reduced motion.
+ */
+function TabSilk() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const bar = canvas?.parentElement;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !bar || !context) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let width = 0, height = 0, raf = 0, last = 0, visible = true;
+    const THREADS = 26;
+    const paint = (now: number) => {
+      const t = motion.matches ? 8 : now / 1000;
+      context.globalCompositeOperation = "source-over";
+      context.globalAlpha = 1;
+      context.fillStyle = "#150F0B";
+      context.fillRect(0, 0, width, height);
+      context.globalCompositeOperation = "lighter";
+      const gx = width * (.5 + .32 * Math.sin(t * .21));
+      const glow = context.createRadialGradient(gx, height * .8, 0, gx, height * .8, Math.max(width * .32, 120));
+      glow.addColorStop(0, "rgba(255, 122, 26, .30)");
+      glow.addColorStop(1, "rgba(255, 122, 26, 0)");
+      context.fillStyle = glow;
+      context.fillRect(0, 0, width, height);
+      context.lineWidth = 1;
+      for (let sheet = 0; sheet < 2; sheet += 1) {
+        const phase = t * (.32 + sheet * .11) + sheet * 2.1;
+        for (let k = 0; k < THREADS; k += 1) {
+          const u = k / (THREADS - 1);
+          const y0 = height * (.9 - .55 * u) + Math.sin(phase + u * 1.4) * height * .2;
+          const y3 = height * (.1 + .65 * u) + Math.cos(phase * .8 + u * 2) * height * .22;
+          const c1 = height * (.5 + .95 * Math.sin(phase * 1.1 + u * .9));
+          const c2 = height * (.5 - .95 * Math.cos(phase * .9 + u * 1.3));
+          const alpha = Math.pow(Math.sin(u * Math.PI), 1.5) * (sheet ? .13 : .18);
+          context.strokeStyle = sheet ? `rgba(255, 205, 150, ${alpha})` : `rgba(255, 128, 40, ${alpha})`;
+          context.beginPath();
+          context.moveTo(-10, y0);
+          context.bezierCurveTo(width * .33, c1, width * .66, c2, width + 10, y3);
+          context.stroke();
+        }
+      }
+      context.globalCompositeOperation = "source-over";
+      const stage = hamsterHologram.stage;
+      if (hamsterHologram.paint && stage) {
+        const from = stage.getBoundingClientRect();
+        const to = bar.getBoundingClientRect();
+        context.save();
+        context.globalAlpha = .82 + Math.sin(now / 41) * .12;
+        context.shadowColor = "rgba(110, 235, 255, .9)";
+        context.shadowBlur = 10;
+        hamsterHologram.paint(context, from.left - to.left, from.top - to.top);
+        if (!motion.matches && Math.random() < .05) {
+          // a quick glitch: the hologram jumps sideways for a frame
+          context.globalAlpha = .35;
+          hamsterHologram.paint(context, from.left - to.left + 4, from.top - to.top);
+        }
+        context.restore();
+      }
+    };
+    const frame = (now: number) => {
+      raf = 0;
+      if (!visible || document.hidden || motion.matches) return;
+      if (now - last > 32) { last = now; paint(now); }
+      raf = requestAnimationFrame(frame);
+    };
+    const start = () => { if (!raf && visible && !document.hidden && !motion.matches) raf = requestAnimationFrame(frame); };
+    const resize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      width = bar.clientWidth;
+      height = bar.clientHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      context.imageSmoothingEnabled = false;
+      paint(performance.now());
+    };
+    const sizeObserver = new ResizeObserver(resize);
+    sizeObserver.observe(bar);
+    const viewObserver = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; start(); });
+    viewObserver.observe(bar);
+    document.addEventListener("visibilitychange", start);
+    motion.addEventListener("change", resize);
+    resize();
+    start();
+    return () => {
+      cancelAnimationFrame(raf);
+      sizeObserver.disconnect();
+      viewObserver.disconnect();
+      document.removeEventListener("visibilitychange", start);
+      motion.removeEventListener("change", resize);
+    };
+  }, []);
+  return <canvas className="pf-tabs-silk" ref={canvasRef} aria-hidden="true" />;
+}
+
 type ProfileTab = { id: string; label: string; content: ReactNode };
 
 function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: string; setActive: (id: string) => void }) {
@@ -907,6 +1093,7 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
   return (
     <div className="pf-tabset">
       <div className="pf-tabs">
+        <TabSilk />
         <div className="pf-tabs-inner" role="tablist" aria-label="ส่วนของโปรไฟล์" ref={listRef} onKeyDown={(event) => {
           if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
           if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
@@ -928,17 +1115,91 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
 const TILTS = [-4, 3, -2, 4, -3, 2];
 
 const SHOWCASE_SECONDS = 5;
+const BLOB_FALLBACK = "#FF7A1A";
+const blobColors = new Map<string, Promise<string>>();
+
+/** A strong colour taken from a work's picture, kept dark enough for white text on it. Falls back to Hamster orange. */
+function blobColorOf(src: string): Promise<string> {
+  if (!src) return Promise.resolve(BLOB_FALLBACK);
+  const known = blobColors.get(src);
+  if (known) return known;
+  const job = new Promise<string>((resolve) => {
+    const image = new Image();
+    image.decoding = "async";
+    image.onerror = () => resolve(BLOB_FALLBACK);
+    image.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 24; canvas.height = 24;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) return resolve(BLOB_FALLBACK);
+        context.drawImage(image, 0, 0, 24, 24);
+        const { data } = context.getImageData(0, 0, 24, 24);
+        let r = 0, g = 0, b = 0, total = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          const max = Math.max(data[i], data[i + 1], data[i + 2]), min = Math.min(data[i], data[i + 1], data[i + 2]);
+          const weight = ((max - min) / 255) ** 2 * (data[i + 3] / 255) + .002; // colourful pixels count most
+          r += data[i] * weight; g += data[i + 1] * weight; b += data[i + 2] * weight; total += weight;
+        }
+        const [h, s] = rgbToHsl(r / total, g / total, b / total);
+        resolve(s < .12 ? BLOB_FALLBACK : `hsl(${Math.round(h)} ${Math.round(Math.min(Math.max(s, .5), .8) * 100)}% 42%)`);
+      } catch {
+        resolve(BLOB_FALLBACK); // a picture from another site can't be read; keep orange
+      }
+    };
+    image.src = src;
+  });
+  blobColors.set(src, job);
+  return job;
+}
+
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return [0, 0, l];
+  const d = max - min;
+  const s = l > .5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+
+/** Little pixel blocks floating around the work; each switch scatters them to new spots. */
+const SHOWCASE_BITS = [
+  { x: "8%", y: "10%", size: 18, delay: 0 },
+  { x: "38%", y: "4%", size: 10, delay: .08 },
+  { x: "88%", y: "62%", size: 14, delay: .16 },
+  { x: "46%", y: "58%", size: 8, delay: .22 },
+];
+
+type ShowcaseLeaving = { key: number; src: string; title: string; role: string; meta: string };
 
 /**
- * Hero, right side: the chosen work on an orange blob, pinned like stickers; small tilted thumbs pick another.
- * Switching peels the old sticker off and slaps the new one on. It moves to the next work on its own
- * (a bar fills on the chosen thumb), and stops while the pointer is over it.
+ * Hero, right side: the chosen work, big, on a blob that takes the work's own colour.
+ * Switching: the old picture and title slide out to the left, the new picture flies in from the
+ * top right and lands, the title slides in from the right, and the blob changes colour.
+ * Moves to the next work every few seconds (a bar fills on the chosen thumb) and stops while pointed at.
  */
 function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { games: MemberGameAppearance[]; onDetails: (id: string) => void; uploadSlot?: ReactNode; readOnly?: boolean }) {
   const works = games.slice(0, 6);
   const [index, setIndex] = useState(0);
-  const [leaving, setLeaving] = useState<{ key: number; src: string } | null>(null);
+  const [leaving, setLeaving] = useState<ShowcaseLeaving | null>(null);
+  const [colors, setColors] = useState<Record<string, string>>({});
   const current = works[Math.min(index, Math.max(works.length - 1, 0))];
+  const sources = works.map((game) => game.posterSrc || game.iconSrc || "").join("|");
+  useEffect(() => {
+    let live = true;
+    works.forEach((game) => {
+      blobColorOf(game.posterSrc || game.iconSrc || "").then((color) => { if (live) setColors((known) => (known[game.id] === color ? known : { ...known, [game.id]: color })); });
+    });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sources]);
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => setLeaving(null), 700);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
   if (!current) {
     return readOnly ? null : (
       <section className="pf-showcase is-empty" aria-label="ผลงานเด่น">
@@ -948,11 +1209,13 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
     );
   }
   const image = current.posterSrc || current.iconSrc;
-  const second = current.iconSrc && current.iconSrc !== image ? current.iconSrc : "";
-  const meta = [current.event, current.teamName].filter(Boolean).join(" | ");
+  const metaOf = (game: MemberGameAppearance) => [game.event, game.teamName].filter(Boolean).join(" | ");
+  const meta = metaOf(current);
   const choose = (next: number) => {
     if (next === index) return;
-    if (image) setLeaving({ key: Date.now(), src: image });
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setLeaving({ key: Date.now(), src: image || "", title: current.title, role: current.role || "ผู้สร้างผลงาน", meta });
+    }
     setIndex(next);
   };
   const tilt = (event: React.PointerEvent<HTMLElement>) => {
@@ -965,21 +1228,27 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
     event.currentTarget.style.setProperty("--my", "0");
   };
   return (
-    <section className="pf-showcase" aria-label="ผลงานเด่น" onPointerMove={tilt} onPointerLeave={untilt}>
+    <section className="pf-showcase" aria-label="ผลงานเด่น" onPointerMove={tilt} onPointerLeave={untilt} style={{ "--blob": colors[current.id] || BLOB_FALLBACK } as React.CSSProperties}>
       <div className="pf-feature-blob" aria-hidden="true" />
-      {leaving ? (
-        <figure className="pf-sticker pf-sticker--main pf-sticker--out" key={`out-${leaving.key}`} aria-hidden="true" onAnimationEnd={() => setLeaving(null)}>
-          <img src={leaving.src} alt="" />
-        </figure>
-      ) : null}
-      <figure className="pf-sticker pf-sticker--main" key={`main-${current.id}`}>
-        {image ? <img src={image} alt={current.title} /> : <GraduationCap size={40} />}
+      <div className="pf-bits" key={`bits-${current.id}`} aria-hidden="true">
+        {SHOWCASE_BITS.map((bit, bitIndex) => (
+          <i key={bitIndex} style={{ "--x": bit.x, "--y": bit.y, "--s": `${bit.size}px`, "--d": `${bit.delay}s`, "--from-x": `${60 + bitIndex * 30}px`, "--from-y": `${-50 - bitIndex * 18}px` } as React.CSSProperties} />
+        ))}
+      </div>
+      {leaving?.src ? <figure className="pf-shot pf-shot--out" key={`shot-out-${leaving.key}`} aria-hidden="true"><img src={leaving.src} alt="" /></figure> : null}
+      <figure className="pf-shot" key={`shot-${current.id}`}>
+        {image ? <img src={image} alt={current.title} /> : <GraduationCap size={48} />}
         {current.videoUrl ? <ProjectBannerVideo key={`${current.id}:${current.videoUrl}`} project={current} image={image} /> : null}
-        <i className="pf-sticker-shine" aria-hidden="true" />
+        <i className="pf-shot-shine" aria-hidden="true" />
         <i className="pf-tape" aria-hidden="true" />
       </figure>
-      <i className="pf-slap" key={`slap-${current.id}`} aria-hidden="true" />
-      {second ? <figure className="pf-sticker pf-sticker--small" key={`small-${current.id}`} aria-hidden="true"><img src={second} alt="" /><i className="pf-tape" /></figure> : null}
+      {leaving ? (
+        <div className="pf-feature-copy pf-feature-copy--out" key={`copy-out-${leaving.key}`} aria-hidden="true">
+          <span>{leaving.role}</span>
+          <h2>{leaving.title}</h2>
+          {leaving.meta ? <p>{leaving.meta}</p> : null}
+        </div>
+      ) : null}
       <div className="pf-feature-copy" key={`copy-${current.id}`} data-hamster-shy>
         <span>{current.role || "ผู้สร้างผลงาน"}</span>
         <h2>{current.title}</h2>
@@ -1030,25 +1299,25 @@ function WorksPanel({ games, onDetails, uploadSlot, readOnly = false }: { games:
 /* ───────────────────────── Skills ───────────────────────── */
 
 /* Engines, languages and art tools, found by name in each work's description and in "กำลังทำ".
-   The profile data has no tools field yet, so this reads what the student already wrote. */
-type ToolInfo = { name: string; kind: string; mark: string; color: string; pattern: RegExp };
+   The profile data has no tools field yet, so this reads what the student already wrote.
+   Logos are the brands' own marks (Simple Icons, CC0), saved in public/profile/tools. */
+type ToolInfo = { name: string; kind: string; logo: string; color: string; pattern: RegExp };
 const TOOLS: ToolInfo[] = [
-  { name: "Unity", kind: "โปรแกรมสร้างเกม", mark: "U", color: "#1D1712", pattern: /\bunity\b/i },
-  { name: "Godot", kind: "โปรแกรมสร้างเกม", mark: "Gd", color: "#478CBF", pattern: /\bgodot\b/i },
-  { name: "Unreal Engine", kind: "โปรแกรมสร้างเกม", mark: "UE", color: "#2B2B2B", pattern: /\bunreal\b/i },
-  { name: "Roblox Studio", kind: "สร้างเกมใน Roblox", mark: "R", color: "#E2231A", pattern: /\broblox\b/i },
-  { name: "GDevelop", kind: "สร้างเกมแบบลากวาง", mark: "GD", color: "#8E4FE0", pattern: /\bgdevelop\b/i },
-  { name: "Construct", kind: "สร้างเกมแบบลากวาง", mark: "C3", color: "#00A3E0", pattern: /\bconstruct\s*3?\b/i },
-  { name: "Scratch", kind: "เขียนโค้ดแบบต่อบล็อก", mark: "S", color: "#F7A020", pattern: /\bscratch\b/i },
-  { name: "C#", kind: "ภาษาเขียนโค้ด", mark: "C#", color: "#6A40A9", pattern: /(^|[^a-z])c#/i },
-  { name: "C++", kind: "ภาษาเขียนโค้ด", mark: "C++", color: "#00599C", pattern: /(^|[^a-z])c\+\+/i },
-  { name: "GDScript", kind: "ภาษาเขียนโค้ดของ Godot", mark: "GS", color: "#355570", pattern: /\bgdscript\b/i },
-  { name: "Lua", kind: "ภาษาเขียนโค้ด", mark: "Lua", color: "#000080", pattern: /\blua\b/i },
-  { name: "Python", kind: "ภาษาเขียนโค้ด", mark: "Py", color: "#3776AB", pattern: /\bpython\b/i },
-  { name: "JavaScript", kind: "ภาษาเขียนโค้ด", mark: "JS", color: "#C9A600", pattern: /\b(javascript|typescript)\b/i },
-  { name: "Blender", kind: "ปั้นโมเดล 3 มิติ", mark: "B", color: "#E87D0D", pattern: /\bblender\b/i },
-  { name: "Aseprite", kind: "วาดภาพพิกเซล", mark: "A", color: "#7D929E", pattern: /\baseprite\b/i },
-  { name: "Figma", kind: "ออกแบบหน้าจอ", mark: "F", color: "#A259FF", pattern: /\bfigma\b/i },
+  { name: "Unity", kind: "โปรแกรมสร้างเกม", logo: "unity", color: "#1D1712", pattern: /\bunity\b/i },
+  { name: "Godot", kind: "โปรแกรมสร้างเกม", logo: "godotengine", color: "#478CBF", pattern: /\bgodot\b/i },
+  { name: "Unreal Engine", kind: "โปรแกรมสร้างเกม", logo: "unrealengine", color: "#0E1128", pattern: /\bunreal\b/i },
+  { name: "Roblox Studio", kind: "สร้างเกมใน Roblox", logo: "robloxstudio", color: "#00A2FF", pattern: /\broblox\b/i },
+  { name: "Construct 3", kind: "สร้างเกมแบบลากวาง", logo: "construct3", color: "#00FFDA", pattern: /\bconstruct\s*3?\b/i },
+  { name: "Scratch", kind: "เขียนโค้ดแบบต่อบล็อก", logo: "scratch", color: "#855CD6", pattern: /\bscratch\b/i },
+  { name: "C#", kind: "ภาษาเขียนโค้ด", logo: "csharp", color: "#512BD4", pattern: /(^|[^a-z])c#/i },
+  { name: "C++", kind: "ภาษาเขียนโค้ด", logo: "cplusplus", color: "#00599C", pattern: /(^|[^a-z])c\+\+/i },
+  { name: "Lua", kind: "ภาษาเขียนโค้ด", logo: "lua", color: "#000080", pattern: /\blua\b/i },
+  { name: "Python", kind: "ภาษาเขียนโค้ด", logo: "python", color: "#3776AB", pattern: /\bpython\b/i },
+  { name: "TypeScript", kind: "ภาษาเขียนโค้ด", logo: "typescript", color: "#3178C6", pattern: /\btypescript\b/i },
+  { name: "JavaScript", kind: "ภาษาเขียนโค้ด", logo: "javascript", color: "#F7DF1E", pattern: /\bjavascript\b/i },
+  { name: "Blender", kind: "ปั้นโมเดล 3 มิติ", logo: "blender", color: "#E87D0D", pattern: /\bblender\b/i },
+  { name: "Aseprite", kind: "วาดภาพพิกเซล", logo: "aseprite", color: "#7D929E", pattern: /\baseprite\b/i },
+  { name: "Figma", kind: "ออกแบบหน้าจอ", logo: "figma", color: "#F24E1E", pattern: /\bfigma\b/i },
 ];
 type ToolUse = ToolInfo & { works: number; now: boolean };
 
@@ -1086,11 +1355,11 @@ function SkillsSection({ scores, roles, nowBuilding, tools = [] }: { scores?: Ag
       </div>
       {tools.length ? (
         <div className="pf-tools">
-          <h3>ทำเกมด้วย</h3>
+          <h3>เครื่องมือที่ใช้</h3>
           <ul>
             {tools.map((tool) => (
               <li key={tool.name}>
-                <span className="pf-tool-mark" style={{ "--tool": tool.color } as React.CSSProperties} aria-hidden="true">{tool.mark}</span>
+                <span className="pf-tool-mark" style={{ "--tool": tool.color } as React.CSSProperties} aria-hidden="true"><img src={"/profile/tools/" + tool.logo + ".svg"} alt="" /></span>
                 <span className="pf-tool-text"><b>{tool.name}</b><small>{tool.kind}</small></span>
                 <em>{tool.works ? `ใช้ใน ${tool.works} ผลงาน` : "กำลังใช้อยู่"}</em>
               </li>
@@ -1347,10 +1616,13 @@ function courseGains(row: EnrollmentRow, games: MemberGameAppearance[], member: 
 }
 
 const SKYLINE = [0.86, 1, 0.72, 0.94, 0.8, 0.98, 0.76];
+/** The skyline's bottom cut, left to right, in 0..1 box units; drawn back right to left to close the clip. */
+const WAVE_BACK = "C0.62,0.56 0.3,1.04 0,0.92";
+const WAVE_LINE = (drop: number) => `M0,${0.92 + drop} C0.3,${1.04 + drop} 0.62,${0.56 + drop} 1,${0.70 + drop}`;
 
 /**
  * Courses as an editorial spread: the course pictures stand side by side like a skyline,
- * cut along a wave, with thin line-art leaves drawn over them; the list sits below the wave.
+ * cut along one smooth wave, with two thin lines that follow the cut; the courses sit below as cards.
  */
 function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, onOpen, readOnly = false }: { games?: MemberGameAppearance[]; member?: AggregateMember; rows: EnrollmentRow[]; loading: boolean; failed: boolean; onRetry: () => void; onOpen: (id: string) => void; readOnly?: boolean }) {
   const [hover, setHover] = useState("");
@@ -1366,7 +1638,7 @@ function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, on
       </div>
       {pictured.length ? (
         <div className="pf-skyline" aria-hidden="true">
-          <svg width="0" height="0" className="pf-skyline-defs"><clipPath id="pf-wave" clipPathUnits="objectBoundingBox"><path d="M0,0 H1 V0.58 C0.86,0.9 0.7,0.62 0.52,0.8 C0.36,0.96 0.2,0.74 0,0.96 Z" /></clipPath></svg>
+          <svg width="0" height="0" className="pf-skyline-defs"><clipPath id="pf-wave" clipPathUnits="objectBoundingBox"><path d={`M0,0 H1 V0.70 ${WAVE_BACK} Z`} /></clipPath></svg>
           <div className="pf-skyline-row">
             {pictured.map((row, index) => (
               <button type="button" tabIndex={-1} key={row.id} className={hover === row.id ? "is-on" : undefined} style={{ "--h": SKYLINE[index % SKYLINE.length], "--i": index } as React.CSSProperties} onMouseEnter={() => setHover(row.id)} onMouseLeave={() => setHover("")} onClick={() => onOpen(row.id)}>
@@ -1374,14 +1646,9 @@ function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, on
               </button>
             ))}
           </div>
-          <svg className="pf-leaves" viewBox="0 0 1000 420" preserveAspectRatio="none">
-            <path d="M-20,330 C160,250 300,380 470,300 S760,120 1020,190" />
-            <path d="M-20,372 C190,300 340,410 520,346 S820,190 1020,250" />
-            <path d="M110,300 C130,200 210,130 300,110 C280,200 220,270 110,300 Z" />
-            <path d="M300,110 C250,170 190,240 110,300" />
-            <path d="M640,250 C660,150 740,70 840,50 C820,150 750,220 640,250 Z" />
-            <path d="M840,50 C780,120 710,190 640,250" />
-            <path d="M880,300 C930,240 990,230 1030,250 C990,300 930,320 880,300 Z" />
+          <svg className="pf-wave-lines" viewBox="0 0 1 1" preserveAspectRatio="none">
+            <path d={WAVE_LINE(.045)} pathLength={1} />
+            <path d={WAVE_LINE(.095)} pathLength={1} />
           </svg>
         </div>
       ) : null}
@@ -1391,14 +1658,14 @@ function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, on
           const gains = courseGains(row, games, member, readOnly);
           return (
             <li key={row.id} className={hover === row.id ? "is-on" : undefined} onMouseEnter={() => setHover(row.id)} onMouseLeave={() => setHover("")} style={{ "--i": index } as React.CSSProperties}>
-              <span className="pf-course-no" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              <button type="button" className="pf-course-pic" tabIndex={-1} aria-hidden="true" onClick={() => onOpen(row.id)}>{row.course?.image ? <img src={row.course.image} alt="" loading="lazy" /> : <GraduationCap size={28} />}</button>
               <div className="pf-course-main">
                 <h3>{row.course?.name || "คอร์ส HamsterHub"}</h3>
                 <p className="pf-course-meta">
                   <span>{courseDates(row.course)}</span>
                   {readOnly ? <span>{projectsForCourse(games, row).length} ผลงาน</span> : <span>{pay.partial ? `จ่ายแล้ว ${Math.round(pay.paid).toLocaleString("en-US")} จาก ${baht(pay.total)}` : pay.total ? baht(pay.total) : "เรียนฟรี"}</span>}
                 </p>
-                {gains.length ? <ul className="pf-course-gains" aria-label="ได้จากคอร์สนี้">{gains.map((gain) => <li key={gain}>ได้{gain}</li>)}</ul> : null}
+                {gains.length ? <ul className="pf-course-gains" aria-label="ได้จากคอร์สนี้">{gains.map((gain) => <li key={gain}><Check size={14} aria-hidden="true" />ได้{gain}</li>)}</ul> : null}
               </div>
               <div className="pf-course-actions">
                 {!readOnly && pay.owes && row.actionHref ? <a className="pf-pill pf-pill--ink" href={row.actionHref}>ชำระค่าเรียน</a> : <button type="button" className="pf-pill pf-pill--line" onClick={() => onOpen(row.id)}>ดูรายละเอียดคอร์ส</button>}
