@@ -1,0 +1,58 @@
+// Fake data for the UI kit. Everything here is invented: edit freely to try other layouts
+// (more/fewer projects, long names, no friends, unpaid courses ...).
+import type { AggregateMember, MemberGameAppearance } from "@/app/go/lib/members";
+
+const COURSES = [
+  { no: "615757", name: "AI Kickoff" },
+  { no: "615755", name: "Portfolio Camp for TCAS-1" },
+  { no: "615754", name: "Port Express" },
+  { no: "615753", name: "Hallow Open Hub" },
+  { no: "615752", name: "Final Dojo" },
+  { no: "615751", name: "AI Kickstarter Camp For TCAS SS2" },
+  { no: "615750", name: "All For One University" },
+];
+
+const game = (n: number, title: string, event: string, extra: Partial<MemberGameAppearance> = {}): MemberGameAppearance => ({
+  id: `game-${n}`, title, posterSrc: `/mock/poster-${n}.svg`, iconSrc: `/mock/icon-${n}.svg`, event,
+  teamName: "ทีมตัวอย่าง", role: "Developer", description: "คำอธิบายผลงานตัวอย่างสำหรับทดสอบหน้าตา",
+  stats: { complexity: 7, creativity: 8, completeness: 6, fun: 9 }, achievements: [],
+  teamMembers: [{ name: "สมชาย ตัวอย่าง", username: "ชาย", roles: ["Developer"] }, { name: "สมหญิง ตัวอย่าง", username: "หญิง", roles: ["Designer"] }],
+  ...extra,
+});
+
+export const DEMO_MEMBER: AggregateMember = {
+  slug: "demo", username: "ชาย", name: "สมชาย ตัวอย่าง", profileSrc: "", roles: [],
+  games: [
+    game(1, "Space Hamster", "AI Kickoff", { featured: true }),
+    game(2, "Bakery Rush", "Portfolio Camp for TCAS-1"),
+    game(3, "Maze Runner", "Port Express"),
+    game(4, "Pixel Pets", "Final Dojo"),
+  ],
+  reports: [], certificates: [], projectsCount: 4, visitsCount: 0, questsCount: 0,
+  invitedCount: 4, referralCode: "DEMO", coins: 88, rank: "Member", override: null,
+  profileCustomization: { website: "" },
+};
+
+export const ENROLLMENTS = COURSES.map((c, i) => ({
+  id: `enr-${i + 1}`,
+  status: "confirmed",
+  course: { id: `course-${i + 1}`, no: c.no, name: c.name, image: `/mock/course-${i + 1}.svg`, date: `${10 + i} ม.ค. 2570`, time: "10:00-16:00" },
+  certificate: c.name === "Final Dojo" ? { certId: "CERT-0001", issuedAt: "2026-11-20T00:00:00.000Z", fileUrl: "/mock/certificate.svg", verifyUrl: "#" } : null,
+  payment: c.name === "AI Kickoff" ? { status: "waived", totalAmount: 0, amountPaid: 0, balance: 0 }
+    : c.name === "Port Express" ? { status: "partial", totalAmount: 4900, amountPaid: 2000, balance: 2900, installments: [{ sequence: 1, amount: 2000, status: "paid" }, { sequence: 2, amount: 2900, dueAt: "2027-01-05T00:00:00.000Z", status: "pending" }] }
+    : { status: "paid", totalAmount: 2900, amountPaid: 2900, balance: 0 },
+  actionHref: c.name === "Port Express" ? "#pay" : undefined,
+}));
+
+const NAMES = ["ฟ้า", "ต้น", "มายด์", "บอส", "เจน", "นนท์", "พลอย", "เก่ง"];
+const friend = (k: number) => ({ nick: NAMES[k], avatar: k % 3 === 2 ? "" : `/mock/avatar-${k + 1}.svg`, status: k === 4 ? "pending" : "confirmed" });
+
+export const REFERRALS = {
+  success: true,
+  code: "DEMO",
+  courses: [
+    { courseNo: "615757", confirmed: 7, pending: 1, friends: NAMES.map((_, k) => friend(k)) },
+    { courseNo: "615755", confirmed: 2, pending: 0, friends: [friend(0), friend(1)] },
+  ],
+  friends: NAMES.map((_, k) => friend(k)),
+};

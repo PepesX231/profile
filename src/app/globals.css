@@ -1,0 +1,162 @@
+/* layer order for the home pages (src/app/(home)): the original page's styles sit in "legacy", below components and utilities */
+@layer theme, base, legacy, components, utilities;
+/* One request instead of four chained @imports (Kanit, Charm, Charmonman, Roboto, Noto Sans Thai). */
+@import url("https://fonts.googleapis.com/css2?family=Kanit:wght@100;200;300;400;500;600;700;800&family=Charm:wght@400;700&family=Charmonman:wght@400;700&family=Noto+Sans+Thai:wght@100..900&family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&display=swap");
+
+
+:root {
+  --navy: #16325b;
+  --blue: #3894ff;
+  --dark-blue: #1b77ee;
+  --yellow: #ffdc50;
+  --off-white: #faf3f1;
+  --red: #dc4a44;
+  --gray: #323232;
+  --dark-gray: #111111;
+  --light-gray: #646464;
+  --blue-transparent: rgba(127, 127, 127, 0.5);
+}
+
+html {
+  font-size: clamp(1.5rem, 2vw, 3rem);
+}
+
+html:has(.template-horror-root),
+html:has(.template1-aicamp-root),
+html:has(.apply-success-page),
+html:has(.hh-home-v2-root),
+html.hh-home,
+html:not(.hh-home):has(.hh-thankyou-v2-root) {
+  font-size: 16px !important;
+  scroll-snap-type: none !important;
+}
+
+html:not(.hh-home):has(.template-horror-root) *,
+html:not(.hh-home):has(.template1-aicamp-root) *,
+html:not(.hh-home):has(.hh-home-v2-root) *,
+html:not(.hh-home):has(.hh-thankyou-v2-root) * {
+  scroll-snap-align: unset;
+}
+
+html:not(.hh-home):has(.template-horror-root) .template-horror-root,
+html:not(.hh-home):has(.template-horror-root) .template-horror-root *,
+html:not(.hh-home):has(.template1-aicamp-root) .template1-aicamp-root,
+html:not(.hh-home):has(.template1-aicamp-root) .template1-aicamp-root * {
+  font-family: var(--font-kanit, "Kanit"), system-ui, -apple-system, sans-serif;
+}
+
+html:not(.hh-home):has(.template-horror-root) body,
+html:not(.hh-home):has(.template1-aicamp-root) body {
+  background-color: var(--c-tile-dark, #0a0a0a);
+}
+
+/* Keep the legacy reset in the base layer so scoped Tailwind utilities can
+   override spacing. An unlayered universal reset wins over layered utilities
+   and collapses padding/margins in the login modal in production builds. */
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: "Noto Sans Thai", sans-serif;
+  }
+}
+body{
+  background-color: var(--off-white);
+}
+@media (prefers-color-scheme: dark) {
+  body {
+    background-color: var(--off-white); 
+  }
+}
+body:not(.hh-home):not(:has(.template-horror-root)):not(:has(.template1-aicamp-root)):not(:has(.apply-success-page)):not(:has(.hh-home-v2-root)):not(:has(.hh-home-root)):not(:has(.hh-thankyou-v2-root)):not(:has(.go-source-page)):not(:has(.hh-home-v3-root)):not(:has(.hh-login-root)):not(:has(.hh-login-modal)):not(:has(.activity-site)) p {
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+h1 {
+  font-weight: 700;
+}
+h2{
+  font-weight: 600;
+}
+h3 {
+  font-weight: 600;
+}
+h4{
+  font-weight: 500;
+}
+h5{
+  font-weight: 400;
+}
+h6{
+  font-weight: 100;
+}
+.app {
+  justify-content: center;
+  align-items: center;
+  scroll-snap-type: y mandatory;
+  color: var(--dark-gray);
+
+}
+.flex {
+  display: flex;
+}
+.icon-img {
+  width: 1rem;
+  height: auto;
+}
+.blue {
+  color: var(--blue);
+}
+.red {
+  color: var(--red);
+}
+.navy {
+  color: var(--navy);
+}
+.off-white {
+  color: var(--off-white);
+}
+.gray {
+  color: var(--gray);
+}
+html {
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+}
+
+@keyframes fadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-30px) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes scaleIn{
+  0%{
+    opacity: 0;
+    transform: scale(1.2);
+  }
+  100%{
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes opacityIn{
+  0%{
+    opacity: 0;
+
+  }
+  100%{
+    opacity: 1;
+
+  }
+}
+
+/* home pages (src/app/(home)): keep this file's unlayered rules off the original page's headings, scrolling and text size */
+html.hh-home { scroll-snap-type: none !important; scroll-behavior: auto; }
+html.hh-home :is(h1, h2, h3, h4, h5, h6) { font-weight: revert-layer; }
