@@ -1655,3 +1655,61 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
 @media (prefers-reduced-motion: reduce) { .pf-showcase:not(:hover) .pf-shot-shine::before { animation: none; } }
 /* speed: the morphing blob gets its own layer, so its reshaping doesn't repaint the title and buttons on top of it */
 .pf-showcase .pf-feature-blob { will-change: transform; }
+
+/* ══════════ round 6: aurora night sky over the course pictures, and a lighter course page ══════════ */
+.pf-skyline { height: clamp(300px, 38vw, 460px); }
+.pf-sky { clip-path: url(#pf-wave); inset: 0; overflow: hidden; position: absolute; }
+.pf-sky canvas { height: 100%; left: -5%; position: absolute; top: 0; width: 110%; }
+.pf-sky-back { animation: pf-curtain-a 16s ease-in-out infinite alternate; transform-origin: 50% 70%; will-change: transform; }
+.pf-sky-front { animation: pf-curtain-b 11s ease-in-out infinite alternate; mix-blend-mode: screen; transform-origin: 50% 70%; will-change: transform, opacity; }
+@keyframes pf-curtain-a { from { transform: translateX(-2%) skewX(-3deg); } to { transform: translateX(2%) skewX(3deg) scaleY(1.04); } }
+@keyframes pf-curtain-b { from { opacity: .55; transform: translateX(3%) skewX(4deg) scaleY(.96); } to { opacity: 1; transform: translateX(-3%) skewX(-4deg) scaleY(1.06); } }
+/* the course pictures stand lower, like the mountains under the aurora */
+.pf-skyline-row { position: relative; z-index: 1; }
+.pf-skyline-row button { height: calc(var(--h) * 66%); box-shadow: 0 -10px 30px -10px rgba(61, 255, 168, .35); }
+
+/* the line along the cut: aurora green, static glow; only a small light dot travels (no blur on anything that moves) */
+.pf-aurora { z-index: 2; }
+.pf-aurora--glow { filter: blur(3px); opacity: .9; }
+.pf-aurora--glow path { stroke-width: 6px; }
+.pf-aurora--core path { stroke-width: 1.6px; }
+.pf-aurora--spark { filter: none; }
+.pf-aurora--spark path { stroke-dasharray: .05 1.2; stroke-width: 3px; }
+@keyframes pf-tl-run { from { stroke-dashoffset: .05; } to { stroke-dashoffset: -1.05; } }
+
+/* course cards: a still aurora edge instead of a spinning one (seven spinning layers were the main lag here) */
+.pf-course-list > li::before { animation: none !important; background: linear-gradient(120deg, #3DFFA8, #2BE3C8 35%, #8F6BFF 70%, #D65CFF); height: 100%; inset: 0; left: 0; opacity: .9; top: 0; translate: none; width: 100%; aspect-ratio: auto; }
+.pf-course-list > li { transition: box-shadow .25s, transform .25s; }
+.pf-course-list > li:hover, .pf-course-list > li.is-on { box-shadow: 0 0 0 1px rgba(61, 255, 168, .35), 0 22px 40px -20px rgba(43, 227, 200, .55); transform: translateY(-3px); }
+.pf-course-gains li { background: rgba(61, 255, 168, .12); color: #9FFFD2; }
+
+@media (max-width: 560px) {
+  .pf-skyline { height: 300px; }
+  .pf-skyline-row button { height: calc(var(--h) * 62%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-sky-back, .pf-sky-front, .pf-aurora--spark path { animation: none; }
+}
+.pf-hamsters { image-rendering: pixelated; }
+
+/* ══════════ round 6b ══════════ */
+/* tools: no divider line before "ใช้ใน 3 ผลงาน" */
+.pf-tools em { border-left: 0; padding-left: 0; }
+
+/* coach scores: the level in words first, what the skill means, then the score */
+.pf-score-key { align-items: center; color: var(--pf-muted); display: flex; flex-wrap: wrap; font-size: 14px !important; gap: 6px 14px; margin: 18px 0 0; }
+.pf-score-key span { color: var(--pf-ink); font-weight: 600; }
+.pf-score-key b { background: var(--pf-ink); color: #fff; font: 700 12px/1 var(--pf-mono); margin-right: 5px; padding: 3px 6px; }
+.pf-scores { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.pf-scores li { align-content: start; gap: 8px; padding: 18px 18px 16px; }
+.pf-scores .pf-score-skill { color: var(--ink-muted); font-size: 15px; font-weight: 600; }
+.pf-scores b.pf-score-level { color: var(--ink-text); font: 800 30px/1.05 var(--pf-display); }
+.pf-root .pf-scores .pf-score-meaning { color: var(--ink-muted); font-size: 14px !important; line-height: 1.5; margin: 0; min-height: 3em; }
+.pf-scores i { margin-top: 2px; }
+.pf-scores .pf-score-number { color: var(--ink-muted); font-size: 13px; font-weight: 600; }
+.pf-scores li.is-top .pf-score-skill, .pf-root .pf-scores li.is-top .pf-score-meaning, .pf-scores li.is-top .pf-score-number { color: rgba(255, 255, 255, .88); }
+.pf-scores li.is-top b.pf-score-level { color: #fff; }
+@media (max-width: 560px) {
+  .pf-scores { grid-template-columns: 1fr; }
+  .pf-root .pf-scores .pf-score-meaning { min-height: 0; }
+}
