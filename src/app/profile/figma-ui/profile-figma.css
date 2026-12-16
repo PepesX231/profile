@@ -2049,3 +2049,8 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 .pf-cover-chip[data-pattern="grid"]::before { background-image: linear-gradient(rgba(255, 236, 214, .6) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 236, 214, .6) 1px, transparent 1px); background-size: 6px 6px; }
 .pf-cover-chip[data-pattern="rings"]::before { background-image: repeating-radial-gradient(circle at 80% 110%, transparent 0 3px, rgba(255, 236, 214, .8) 3.5px 4.5px, transparent 5px 7px); }
 .pf-cover-chip[data-pattern="stripes"]::before { background-image: repeating-linear-gradient(-45deg, rgba(255, 236, 214, .8) 0 1px, transparent 1px 4px); }
+
+/* course cards: plain ink cards, no coloured light edge or tint */
+.pf-course-list > li::before { display: none; }
+.pf-course-list > li::after { background: var(--ink-card); inset: 0; }
+.pf-course-list > li:hover, .pf-course-list > li.is-on { box-shadow: 0 22px 40px -22px rgba(29, 23, 18, .7); }
