@@ -1775,3 +1775,46 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
   .pf-page .pf-root .pf-tabs, .pf-page .pf-tabs, .pf-page .pf-tabs-silk { border-radius: 24px !important; }
   .pf-page .pf-tab-bubble { border-radius: 50% !important; }
 }
+
+/* ══════════ round 8: phone page, redesigned (after Fastwork's mobile profile) ══════════
+   A compact name card: small badge on the left, name and details on the right; then one strip of numbers,
+   the two actions, the featured work, and the sections in a floating bar at the bottom. */
+@media (max-width: 560px) {
+  .pf-hero-inner {
+    align-items: start; column-gap: 14px; display: grid;
+    grid-template-areas: "badge nick" "badge line" "badge link" "stats stats" "tags look" "invite invite" "show show";
+    grid-template-columns: 132px minmax(0, 1fr); grid-template-rows: auto auto 1fr; padding: 8px 16px 32px; row-gap: 0;
+  }
+  .pf-hero-info, .pf-hero-info .pf-identity, .pf-hero-info .pf-identity-main, .pf-hero-info .pf-identity-text { display: contents; }
+  .pf-hero-badge { grid-area: badge; height: 200px; margin-top: -8px; overflow-x: clip; overflow-y: visible; }
+  .pf-hero-badge .pf-lanyard { transform: scale(.4); }
+  .pf-hero-info .pf-nick { align-self: end; font-size: clamp(34px, 10vw, 44px); grid-area: nick; margin: 22px 0 6px; padding-right: 40px; }
+  .pf-hero-info .pf-identity-line { align-self: start; flex-wrap: wrap; font-size: 14px; gap: 4px 8px; grid-area: line; }
+  .pf-hero-info .pf-identity-line > i { display: none; }
+  .pf-hero-info .pf-refcode strong { font-size: 13px; padding: 2px 8px; }
+  .pf-hero-info .pf-link-line { align-self: start; grid-area: link; margin-top: 8px; }
+  .pf-hero-info .pf-identity-actions { position: absolute; right: 8px; top: 18px; }
+  .pf-hero-info .pf-stats { grid-area: stats; margin-top: 14px; }
+  .pf-hero-info .pf-tags { align-self: center; grid-area: tags; margin: 12px 0 0; }
+  .pf-hero-info .pf-look { grid-area: look; margin: 12px 0 0; }
+  .pf-hero-info .pf-look > .pf-pill { justify-content: center; width: 100%; }
+  .pf-hero-inner:not(:has(.pf-tags)) .pf-look { grid-column: 1 / -1; }
+  .pf-hero-info .pf-invite-cta { grid-area: invite; margin-top: 10px; }
+  .pf-hero-inner > .pf-showcase { grid-area: show; margin-top: 22px; }
+
+  /* bottom bar: a calm floating pill; the chosen section sits in a sliding orange capsule (no bubble popping out) */
+  .pf-root .pf-tabs-inner { padding: 7px; }
+  .pf-tab-bubble {
+    border-radius: 18px; box-shadow: 0 6px 18px -6px rgba(255, 122, 26, .8), inset 0 1px 0 rgba(255, 255, 255, .35);
+    height: calc(100% - 14px); left: calc(7px + (100% - 14px) / var(--n) * var(--i)); top: 7px; transform: none;
+    transition: left .42s cubic-bezier(.3, 1.3, .5, 1); width: calc((100% - 14px) / var(--n));
+    background: linear-gradient(160deg, #FF9A4A, #FF7A1A 55%, #F0600C);
+  }
+  .pf-page .pf-tab-bubble { border-radius: 18px !important; }
+  .pf-root .pf-tabs-inner [role="tab"],
+  .pf-root .pf-tabs-inner [role="tab"][aria-selected="true"] { justify-content: center; min-height: 54px; padding: 4px 2px; }
+  .pf-root .pf-tabs-inner [role="tab"][aria-selected="true"] .pf-tab-icon { transform: scale(1.08); }
+  .pf-root .pf-tabs-inner [role="tab"][aria-selected="true"] .pf-tab-label { color: #fff; }
+  .pf-root .pf-tabs-inner [role="tab"]:active .pf-tab-icon { transform: scale(.88); }
+  .pf-tab-icon { height: 24px; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); width: 24px; }
+}

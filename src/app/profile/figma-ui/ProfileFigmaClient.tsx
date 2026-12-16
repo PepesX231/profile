@@ -1233,7 +1233,14 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
       const root = rootRef.current;
       const bar = root?.querySelector<HTMLElement>(".pf-tabs");
       if (!root || !bar) return;
-      const target = () => root.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(bar).top) || 0);
+      // On phones the bar is pinned to the bottom of the screen (position: fixed), so its "top" is far down the screen
+      // and must not be used: there the section simply starts a little below the top edge.
+      const target = () => {
+        const pinned = getComputedStyle(bar).position === "fixed";
+        const offset = pinned ? 12 : (parseFloat(getComputedStyle(bar).top) || 0);
+        const section = pinned ? root.querySelector<HTMLElement>(".pf-tabpanel") ?? root : root;
+        return Math.max(0, section.getBoundingClientRect().top + window.scrollY - offset);
+      };
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       // the site's top menu hides while scrolling down, which moves the bar's sticky spot; settle once the scroll ends
       // (only right after this click, and only if a scroll really happens, so it never pulls back a later scroll of yours)
