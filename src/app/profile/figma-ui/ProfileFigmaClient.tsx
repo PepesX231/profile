@@ -1338,10 +1338,9 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
       </div>
       {works.length > 1 ? (
         <div className="pf-showcase-thumbs" role="group" aria-label={`เลือกผลงานเด่น จาก ${works.length} ชิ้น`}>
-          <p className="pf-thumbs-count" aria-hidden="true">ผลงาน <b>{index + 1}</b>/{works.length}</p>
           {works.map((game, gameIndex) => (
             <button type="button" key={game.id} aria-pressed={gameIndex === index} aria-label={game.title} title={game.title} style={{ "--tilt": `${TILTS[gameIndex % TILTS.length]}deg` } as React.CSSProperties} onClick={() => choose(gameIndex)}>
-              {game.posterSrc || game.iconSrc ? <img src={game.posterSrc || game.iconSrc} alt="" /> : <span>{game.title.slice(0, 1)}</span>}
+              <span aria-hidden="true">{gameIndex + 1}</span>
               {gameIndex === index ? (
                 <i className="pf-thumb-timer" key={`timer-${current.id}`} style={{ animationDuration: `${SHOWCASE_SECONDS}s` }} aria-hidden="true" onAnimationEnd={() => choose((index + 1) % works.length)} />
               ) : null}
@@ -1699,10 +1698,13 @@ function courseGains(row: EnrollmentRow, games: MemberGameAppearance[], member: 
 const SKYLINE = [0.86, 1, 0.72, 0.94, 0.8, 0.98, 0.76];
 /** The skyline's bottom cut, left to right, in 0..1 box units; drawn back right to left to close the clip. */
 const WAVE_BACK = "C0.62,0.56 0.3,1.04 0,0.92";
+/* The timeline light: one fine line with a soft glow, and light that travels along it from the first course to the last. */
 const AURORA = [
-  { id: "wide", drop: .07, colors: ["#3EE6C1", "#47B8FF", "#8A5CFF", "#FF5FA2", "#FF7A1A"] },
-  { id: "mid", drop: .1, colors: ["#8A5CFF", "#3EE6C1", "#FFB347", "#FF5FA2"] },
-  { id: "core", drop: .065, colors: ["#B9FFF0", "#E6DBFF", "#FFE2C2"] },
+  { id: "haze", drop: .065, colors: ["#6FF2D6", "#9C8CFF", "#FFC48A"], pulse: false },
+  { id: "glow", drop: .065, colors: ["#6FF2D6", "#A992FF", "#FFB070"], pulse: false },
+  { id: "core", drop: .065, colors: ["#E9FFFA", "#FFFFFF", "#FFF1E0"], pulse: false },
+  { id: "halo", drop: .065, colors: ["#3EE6C1", "#8F6BFF", "#FF8A3D"], pulse: true },
+  { id: "spark", drop: .065, colors: ["#FFFFFF", "#FFFFFF"], pulse: true },
 ];
 const WAVE_LINE = (drop: number) => `M0,${0.92 + drop} C0.3,${1.04 + drop} 0.62,${0.56 + drop} 1,${0.70 + drop}`;
 
@@ -1740,7 +1742,7 @@ function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, on
                   {ribbon.colors.map((color, stop) => <stop key={stop} offset={stop / (ribbon.colors.length - 1)} stopColor={color} />)}
                 </linearGradient>
               </defs>
-              <path d={WAVE_LINE(ribbon.drop)} stroke={`url(#pf-aurora-${ribbon.id})`} />
+              <path d={WAVE_LINE(ribbon.drop)} stroke={`url(#pf-aurora-${ribbon.id})`} pathLength={ribbon.pulse ? 1 : undefined} />
             </svg>
           ))}
         </div>
