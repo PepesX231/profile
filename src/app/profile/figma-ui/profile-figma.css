@@ -1713,3 +1713,65 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
   .pf-scores { grid-template-columns: 1fr; }
   .pf-root .pf-scores .pf-score-meaning { min-height: 0; }
 }
+
+/* ══════════ round 7: the aurora is the line (not the sky) ══════════ */
+.pf-sky { display: none; }
+.pf-skyline { height: clamp(220px, 30vw, 360px); }
+.pf-skyline-row button { box-shadow: none; height: calc(var(--h) * 100%); }
+.pf-aurora-line { left: 0; pointer-events: none; position: absolute; top: 0; width: 100%; height: calc(100% + 60px); z-index: 2; }
+.pf-aurora-line--back { animation: pf-aurora-sway 9s ease-in-out infinite alternate; will-change: transform; }
+.pf-aurora-line--front { animation: pf-aurora-shimmer 5.5s ease-in-out infinite alternate; mix-blend-mode: normal; will-change: transform, opacity; }
+@keyframes pf-aurora-sway { from { transform: translateX(-.6%); } to { transform: translateX(.6%); } }
+@keyframes pf-aurora-shimmer { from { opacity: .35; transform: translateX(1.2%); } to { opacity: 1; transform: translateX(-1.2%); } }
+.pf-aurora--spark { z-index: 3; }
+@media (max-width: 560px) { .pf-skyline { height: 240px; } .pf-skyline-row button { height: calc(var(--h) * 100%); } }
+@media (prefers-reduced-motion: reduce) { .pf-aurora-line--back, .pf-aurora-line--front { animation: none; } }
+
+/* ══════════ round 7: the phone layout ══════════
+   Built from mobile research (thumb reach, 44px+ targets, no hover, no auto-advancing slides, light on battery):
+   - the four sections move to a floating bottom bar, where the thumb is, with a bubble that slides to the chosen one
+   - the featured work changes only when you swipe or tap (nothing moves on its own while you read)
+   - the bar respects the iPhone home indicator (safe area) */
+.pf-tab-icon, .pf-tab-bubble { display: none; }
+@media (max-width: 560px) {
+  .pf-root { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .pf-root .pf-tabs, .pf-root[data-backdrop] .pf-tabs, body:has(.navbar-hidden) .pf-root .pf-tabs {
+    border-radius: 24px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 18px 40px -12px rgba(21, 15, 11, .65), 0 0 0 1px rgba(255, 190, 140, .12);
+    left: 12px; overflow: visible; position: fixed; right: 12px; top: auto; transition: none; z-index: 50;
+  }
+  .pf-root .pf-tabs-silk { border-radius: 24px; }
+  .pf-root .pf-tabs-inner { display: grid; gap: 0; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); overflow: visible; padding: 6px 6px 8px; position: relative; }
+  .pf-root .pf-tabs-inner:has(> :nth-child(5):last-child) { --n: 4; }
+  .pf-root .pf-tabs-inner:has(> :nth-child(4):last-child) { --n: 3; }
+  .pf-root .pf-tabs-inner:has(> :nth-child(3):last-child) { --n: 2; }
+  .pf-root .pf-tabs-inner [role="tab"],
+  .pf-root .pf-tabs-inner [role="tab"][aria-selected="true"] {
+    align-items: center; background: transparent; border: 0; box-shadow: none; color: rgba(255, 244, 232, .62); display: flex; flex-direction: column;
+    font-size: 12px; font-weight: 600; gap: 3px; justify-content: flex-end; min-height: 56px; padding: 6px 2px 2px; position: relative; z-index: 1;
+  }
+  .pf-root .pf-tabs-inner [role="tab"][aria-selected="true"] { color: #fff; }
+  .pf-tab-icon { display: grid; height: 26px; place-items: center; transition: transform .45s cubic-bezier(.3, 1.5, .5, 1); width: 26px; }
+  .pf-root .pf-tabs-inner [role="tab"][aria-selected="true"] .pf-tab-icon { transform: translateY(-20px); }
+  .pf-root .pf-tabs-inner [role="tab"][aria-selected="true"] .pf-tab-label { color: #FFB27A; }
+  /* the bubble: an orange circle that pops out of the bar, ringed in the page colour so the bar looks notched */
+  .pf-tab-bubble {
+    background: var(--pf-orange); border-radius: 50%; box-shadow: 0 0 0 6px var(--hero-bg, #FFF4E8), 0 8px 18px -4px rgba(255, 122, 26, .7);
+    display: block; height: 48px; left: calc((100% - 12px) / var(--n) * (var(--i) + .5) + 6px); position: absolute; top: -22px;
+    transform: translateX(-50%); transition: left .45s cubic-bezier(.3, 1.4, .5, 1); width: 48px; z-index: 0;
+  }
+  /* featured work: no automatic change on phones; swipe or tap a picture */
+  .pf-showcase .pf-thumb-timer { display: none; }
+  .pf-showcase { touch-action: pan-y; }
+  .pf-showcase .pf-showcase-thumbs button { min-height: 44px; min-width: 52px; }
+  .pf-toast { bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 560px) and (prefers-reduced-motion: reduce) {
+  .pf-tab-bubble, .pf-tab-icon { transition: none; }
+}
+/* nothing (like the work picture flying in from the right) may widen the page sideways; clip keeps sticky working */
+.pf-root { overflow-x: clip; }
+/* phone bar and its bubble are the two round things on the page (the rest stays square) */
+@media (max-width: 560px) {
+  .pf-page .pf-root .pf-tabs, .pf-page .pf-tabs, .pf-page .pf-tabs-silk { border-radius: 24px !important; }
+  .pf-page .pf-tab-bubble { border-radius: 50% !important; }
+}

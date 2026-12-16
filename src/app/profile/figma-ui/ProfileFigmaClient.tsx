@@ -24,7 +24,9 @@ import {
   ExternalLink,
   GraduationCap,
   IdCard,
+  LayoutGrid,
   LogOut,
+  MessageSquareQuote,
   Minimize2,
   MoreVertical,
   Paintbrush,
@@ -34,6 +36,7 @@ import {
   Phone,
   School,
   SignalHigh,
+  Star,
   UserRound,
   X,
 } from "lucide-react";
@@ -1211,6 +1214,14 @@ function TabSilk() {
 
 type ProfileTab = { id: string; label: string; content: ReactNode };
 
+/** Icons for the phone's bottom bar (on wider screens the tabs show words only). */
+const TAB_ICONS: Record<string, typeof LayoutGrid> = {
+  "pf-works": LayoutGrid,
+  "pf-skills": Star,
+  "pf-reviews": MessageSquareQuote,
+  "pf-courses": GraduationCap,
+};
+
 function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: string; setActive: (id: string) => void }) {
   const listRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -1250,9 +1261,17 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
           if (event.key === "ArrowRight") { event.preventDefault(); move(1); }
           if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
         }}>
-          {tabs.map((tab) => (
-            <button type="button" role="tab" key={tab.id} id={`${tab.id}-tab`} data-tab={tab.id} aria-selected={tab.id === current.id} aria-controls={`${tab.id}-panel`} tabIndex={tab.id === current.id ? 0 : -1} onClick={() => open(tab.id)}>{tab.label}</button>
-          ))}
+          {/* phone only: the orange bubble that slides to the chosen tab */}
+          <i className="pf-tab-bubble" aria-hidden="true" style={{ "--i": Math.max(0, tabs.findIndex((tab) => tab.id === current.id)), "--n": tabs.length } as React.CSSProperties} />
+          {tabs.map((tab) => {
+            const Icon = TAB_ICONS[tab.id] ?? LayoutGrid;
+            return (
+              <button type="button" role="tab" key={tab.id} id={`${tab.id}-tab`} data-tab={tab.id} aria-selected={tab.id === current.id} aria-controls={`${tab.id}-panel`} tabIndex={tab.id === current.id ? 0 : -1} onClick={() => open(tab.id)}>
+                <span className="pf-tab-icon" aria-hidden="true"><Icon size={20} strokeWidth={2.2} /></span>
+                <span className="pf-tab-label">{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
       <div className="pf-tabpanel" data-hamster-shy role="tabpanel" id={`${current.id}-panel`} aria-labelledby={`${current.id}-tab`} key={current.id}>
@@ -1380,12 +1399,22 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
     event.currentTarget.style.setProperty("--mx", ((event.clientX - box.left) / box.width - .5).toFixed(3));
     event.currentTarget.style.setProperty("--my", ((event.clientY - box.top) / box.height - .5).toFixed(3));
   };
+  // swipe left/right to change the work (on phones this replaces the automatic change)
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const swipeStart = (event: React.PointerEvent<HTMLElement>) => { if (event.pointerType !== "mouse") swipe.current = { x: event.clientX, y: event.clientY }; };
+  const swipeEnd = (event: React.PointerEvent<HTMLElement>) => {
+    const from = swipe.current;
+    swipe.current = null;
+    if (!from || works.length < 2) return;
+    const dx = event.clientX - from.x, dy = event.clientY - from.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) choose((index + (dx < 0 ? 1 : -1) + works.length) % works.length);
+  };
   const untilt = (event: React.PointerEvent<HTMLElement>) => {
     event.currentTarget.style.setProperty("--mx", "0");
     event.currentTarget.style.setProperty("--my", "0");
   };
   return (
-    <section className="pf-showcase" aria-label="ผลงานเด่น" onPointerMove={tilt} onPointerLeave={untilt} style={{ "--blob": colors[current.id] || BLOB_FALLBACK } as React.CSSProperties}>
+    <section className="pf-showcase" aria-label="ผลงานเด่น" onPointerMove={tilt} onPointerLeave={untilt} onPointerDown={swipeStart} onPointerUp={swipeEnd} style={{ "--blob": colors[current.id] || BLOB_FALLBACK } as React.CSSProperties}>
       <div className="pf-feature-blob" aria-hidden="true" />
       <div className="pf-bits" key={`bits-${current.id}`} aria-hidden="true">
         {SHOWCASE_BITS.map((bit, bitIndex) => (
@@ -1544,12 +1573,6 @@ function SkillsSection({ scores, roles, nowBuilding, tools = [] }: { scores?: Ag
       {roles.length > 4 ? <ul className="pf-tags" aria-label="บทบาทในผลงาน">{roles.map((role) => <li key={role}>{role}</li>)}</ul> : null}
       {bars.length ? (
         <>
-          {scale === 10 ? (
-            <p className="pf-score-key">
-              โค้ชให้คะแนนแต่ละด้าน เต็ม 10
-              <span><b>9–10</b> เก่งมาก</span><span><b>7–8</b> เก่ง</span><span><b>5–6</b> กำลังพัฒนา</span><span><b>1–4</b> เริ่มต้น</span>
-            </p>
-          ) : <p className="pf-score-key">โค้ชให้คะแนนแต่ละด้าน เต็ม {scale}</p>}
           <ul className="pf-scores">
             {bars.map((bar, index) => {
               const filled = Math.round((bar.value / scale) * 10);
@@ -1804,17 +1827,15 @@ const SKYLINE = [0.86, 1, 0.72, 0.94, 0.8, 0.98, 0.76];
 const WAVE_BACK = "C0.62,0.56 0.3,1.04 0,0.92";
 /* The timeline light: one fine line with a soft glow, and light that travels along it from the first course to the last. */
 const AURORA = [
-  { id: "glow", drop: .065, colors: ["#3DFFA8", "#2BE3C8", "#8F6BFF"], pulse: false },
-  { id: "core", drop: .065, colors: ["#D9FFEF", "#E6FFFA", "#EFE6FF"], pulse: false },
   { id: "spark", drop: .065, colors: ["#FFFFFF", "#FFFFFF"], pulse: true },
 ];
 
 /**
- * Night sky with aurora curtains (from the refs: green rays with a bright lower edge, fading to violet at the top).
- * Painted once per size onto two canvases; afterwards only CSS moves them (sway and breathe), which the
- * graphics card does on its own, so it costs almost nothing while it plays.
+ * The line under the course pictures, drawn as an aurora (from the refs): short green rays standing on the line,
+ * bright at their foot and fading to violet at the top, plus a soft glow and a bright thread along the line itself.
+ * Painted once per size onto two canvases; afterwards only CSS sways and fades them (graphics card only, no repaint).
  */
-function AuroraSky() {
+function AuroraLine() {
   const backRef = useRef<HTMLCanvasElement>(null);
   const frontRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -1822,66 +1843,99 @@ function AuroraSky() {
     const front = frontRef.current;
     const box = back?.parentElement;
     if (!back || !front || !box) return;
-    const curtain = (context: CanvasRenderingContext2D, width: number, height: number, seed: number, low: string, mid: string, top: string, strength: number) => {
-      const rays = document.createElement("canvas");
-      rays.width = width;
-      rays.height = height;
-      const ink = rays.getContext("2d");
+    // the same curve as WAVE_LINE(drop), in pixels
+    const curve = (width: number, height: number, drop: number) => {
+      const points: Array<[number, number]> = [];
+      const p = [[0, .92 + drop], [.3, 1.04 + drop], [.62, .56 + drop], [1, .7 + drop]];
+      for (let step = 0; step <= 800; step += 1) {
+        const t = step / 800, u = 1 - t;
+        const x = u * u * u * p[0][0] + 3 * u * u * t * p[1][0] + 3 * u * t * t * p[2][0] + t * t * t * p[3][0];
+        const y = u * u * u * p[0][1] + 3 * u * u * t * p[1][1] + 3 * u * t * t * p[2][1] + t * t * t * p[3][1];
+        points.push([x * width, y * height]);
+      }
+      return points;
+    };
+    const baseAt = (points: Array<[number, number]>, x: number) => {
+      let low = 0, high = points.length - 1;
+      while (high - low > 1) { const mid = (low + high) >> 1; if (points[mid][0] < x) low = mid; else high = mid; }
+      const [x0, y0] = points[low], [x1, y1] = points[high];
+      return y0 + (y1 - y0) * ((x - x0) / (x1 - x0 || 1));
+    };
+    const rays = (context: CanvasRenderingContext2D, width: number, lineHeight: number, canvasHeight: number, seed: number, colors: [string, string, string], reach: number, strength: number) => {
+      const points = curve(width, lineHeight, .065);
+      const layer = document.createElement("canvas");
+      layer.width = width;
+      layer.height = canvasHeight;
+      const ink = layer.getContext("2d");
       if (!ink) return;
       ink.globalCompositeOperation = "lighter";
-      for (let x = -30; x < width + 30; x += 1.5) {
+      for (let x = 0; x < width; x += 1.5) {
         const u = x / width;
-        const fold = 22 * Math.sin(u * 8.5 + seed) + 9 * Math.sin(u * 21 + seed * 2.3);
-        const base = height * (.6 + .1 * Math.sin(u * 4.6 + seed) + .05 * Math.sin(u * 12.5 + seed * 1.9));
-        const broad = .5 + .5 * Math.sin(u * 6.1 + seed * 3.1) * Math.sin(u * 2.7 + seed);
-        const streak = Math.pow(.5 + .5 * Math.sin(u * 160 + seed * 5 + 2.4 * Math.sin(u * 27 + seed)), 3);
-        const edge = .35 + .65 * Math.sin(Math.PI * Math.min(1, Math.max(0, u)));
-        const alpha = Math.min(1, (.12 + .55 * broad + .45 * streak * broad) * edge * strength);
+        const base = baseAt(points, x);
+        const broad = .5 + .5 * Math.sin(u * 7.3 + seed * 3.1) * Math.sin(u * 2.9 + seed);
+        const streak = Math.pow(.5 + .5 * Math.sin(u * 150 + seed * 5 + 2.2 * Math.sin(u * 23 + seed)), 3);
+        const edge = Math.min(1, Math.min(u, 1 - u) * 14);
+        const alpha = Math.min(1, (.18 + .5 * broad + .5 * streak * broad) * edge * strength);
         if (alpha < .02) continue;
-        const length = height * (.3 + .32 * (.5 + .5 * Math.sin(u * 3.9 + seed * 1.7)) + .14 * streak);
-        const y = base - length;
-        const shade = ink.createLinearGradient(0, base + 6, 0, y);
+        const length = reach * (.45 + .4 * (.5 + .5 * Math.sin(u * 5.2 + seed * 1.7)) + .25 * streak);
+        const shade = ink.createLinearGradient(0, base + 3, 0, base - length);
         shade.addColorStop(0, "rgba(0,0,0,0)");
-        shade.addColorStop(.04, low);
-        shade.addColorStop(.35, mid);
-        shade.addColorStop(.75, top);
+        shade.addColorStop(.06, colors[0]);
+        shade.addColorStop(.4, colors[1]);
+        shade.addColorStop(.8, colors[2]);
         shade.addColorStop(1, "rgba(0,0,0,0)");
         ink.globalAlpha = alpha;
         ink.fillStyle = shade;
-        ink.fillRect(x + fold, y, 2.2, length + 6);
+        ink.fillRect(x, base - length, 2, length + 3);
       }
-      context.globalCompositeOperation = "lighter";
-      context.filter = "blur(14px)";
-      context.globalAlpha = .9;
-      context.drawImage(rays, 0, 0);
-      context.filter = "blur(1.6px)";
+      context.filter = "blur(8px)";
+      context.globalAlpha = .7;
+      context.drawImage(layer, 0, 0);
+      context.filter = "blur(1.2px)";
       context.globalAlpha = 1;
-      context.drawImage(rays, 0, 0);
+      context.drawImage(layer, 0, 0);
       context.filter = "none";
-      context.globalCompositeOperation = "source-over";
+    };
+    const thread = (context: CanvasRenderingContext2D, width: number, lineHeight: number) => {
+      const points = curve(width, lineHeight, .065);
+      const trace = () => { context.beginPath(); points.forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y))); };
+      const along = context.createLinearGradient(0, 0, width, 0);
+      along.addColorStop(0, "#2BE3C8");
+      along.addColorStop(.45, "#3DFFA8");
+      along.addColorStop(.8, "#7B6BFF");
+      along.addColorStop(1, "#C45CFF");
+      context.lineCap = "round";
+      context.filter = "blur(6px)";
+      context.globalAlpha = .75;
+      context.strokeStyle = along;
+      context.lineWidth = 10;
+      trace();
+      context.stroke();
+      context.filter = "none";
+      context.globalAlpha = 1;
+      context.lineWidth = 2;
+      context.strokeStyle = "rgba(235, 255, 246, .95)";
+      trace();
+      context.stroke();
     };
     const paint = () => {
-      const width = Math.max(1, Math.round(box.clientWidth * 1.1));
-      const height = Math.max(1, box.clientHeight);
-      for (const canvas of [back, front]) { canvas.width = width; canvas.height = height; }
-      const sky = back.getContext("2d");
-      const glow = front.getContext("2d");
-      if (!sky || !glow) return;
-      const night = sky.createLinearGradient(0, 0, 0, height);
-      night.addColorStop(0, "#050713");
-      night.addColorStop(.55, "#0A1430");
-      night.addColorStop(1, "#0E2A36");
-      sky.fillStyle = night;
-      sky.fillRect(0, 0, width, height);
-      for (let star = 0; star < Math.round(width * height / 2600); star += 1) {
-        sky.globalAlpha = .25 + Math.random() * .65;
-        sky.fillStyle = "#fff";
-        const size = Math.random() < .9 ? 1 : 1.8;
-        sky.fillRect(Math.random() * width, Math.random() * height * .8, size, size);
+      const width = Math.max(1, box.clientWidth);
+      const lineHeight = Math.max(1, box.clientHeight);
+      const extra = 60;
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      for (const canvas of [back, front]) {
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round((lineHeight + extra) * ratio);
       }
-      sky.globalAlpha = 1;
-      curtain(sky, width, height, 1.3, "rgba(61, 255, 168, .95)", "rgba(43, 227, 160, .55)", "rgba(140, 92, 255, .35)", 1);
-      curtain(glow, width, height, 4.2, "rgba(120, 255, 210, .9)", "rgba(46, 230, 200, .45)", "rgba(200, 90, 255, .4)", .8);
+      const one = back.getContext("2d");
+      const two = front.getContext("2d");
+      if (!one || !two) return;
+      one.setTransform(ratio, 0, 0, ratio, 0, 0);
+      two.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const reach = Math.min(110, lineHeight * .3);
+      rays(one, width, lineHeight, lineHeight + extra, 1.3, ["rgba(46, 230, 140, .95)", "rgba(43, 214, 170, .6)", "rgba(130, 90, 255, .35)"], reach, 1);
+      thread(one, width, lineHeight);
+      rays(two, width, lineHeight, lineHeight + extra, 4.4, ["rgba(110, 255, 200, .85)", "rgba(80, 200, 255, .45)", "rgba(210, 90, 255, .4)"], reach * 1.25, .7);
     };
     let pending = 0;
     const observer = new ResizeObserver(() => { cancelAnimationFrame(pending); pending = requestAnimationFrame(paint); });
@@ -1889,10 +1943,10 @@ function AuroraSky() {
     return () => { observer.disconnect(); cancelAnimationFrame(pending); };
   }, []);
   return (
-    <div className="pf-sky" aria-hidden="true">
-      <canvas ref={backRef} className="pf-sky-back" />
-      <canvas ref={frontRef} className="pf-sky-front" />
-    </div>
+    <>
+      <canvas ref={backRef} className="pf-aurora-line pf-aurora-line--back" aria-hidden="true" />
+      <canvas ref={frontRef} className="pf-aurora-line pf-aurora-line--front" aria-hidden="true" />
+    </>
   );
 }
 const WAVE_LINE = (drop: number) => `M0,${0.92 + drop} C0.3,${1.04 + drop} 0.62,${0.56 + drop} 1,${0.70 + drop}`;
@@ -1916,7 +1970,6 @@ function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, on
       {pictured.length ? (
         <div className="pf-skyline" aria-hidden="true">
           <svg width="0" height="0" className="pf-skyline-defs"><clipPath id="pf-wave" clipPathUnits="objectBoundingBox"><path d={`M0,0 H1 V0.70 ${WAVE_BACK} Z`} /></clipPath></svg>
-          <AuroraSky />
           <div className="pf-skyline-row">
             {pictured.map((row, index) => (
               <button type="button" tabIndex={-1} key={row.id} className={hover === row.id ? "is-on" : undefined} style={{ "--h": SKYLINE[index % SKYLINE.length], "--i": index } as React.CSSProperties} onMouseEnter={() => setHover(row.id)} onMouseLeave={() => setHover("")} onClick={() => onOpen(row.id)}>
@@ -1924,7 +1977,8 @@ function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, on
               </button>
             ))}
           </div>
-          {/* the glowing line along the cut */}
+          <AuroraLine />
+          {/* a small light that travels along the line */}
           {AURORA.map((ribbon) => (
             <svg key={ribbon.id} className={`pf-aurora pf-aurora--${ribbon.id}`} viewBox="0 0 1 1" preserveAspectRatio="none">
               <defs>
