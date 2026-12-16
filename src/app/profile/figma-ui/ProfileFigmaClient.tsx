@@ -2421,6 +2421,8 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
         {backdropMode === "image" ? null : <AsciiHamsters />}
         <section className="pf-hero">
           <div className="pf-hero-inner">
+            {/* the cover strip the badge hangs from */}
+            <div className="pf-cover" aria-hidden="true" />
             <div className="pf-hero-badge">
               <LanyardBadge nick={nick || name} name={name} avatar={avatar} tag={badgeTag} footer={[grade, member.slug ? `@${member.slug}` : ""].filter(Boolean).join(" | ")} tone={shownLook.tone} />
             </div>

@@ -1818,3 +1818,102 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
   .pf-root .pf-tabs-inner [role="tab"]:active .pf-tab-icon { transform: scale(.88); }
   .pf-tab-icon { height: 24px; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); width: 24px; }
 }
+
+/* ══════════ round 9: cover strip header (owner's sketch) ══════════
+   A dark Hamster Hub cover strip runs across the top. The badge hangs from it on its strap and breaks its bottom edge;
+   the name sits below the cover, the numbers and buttons beside the badge, the featured work on the right (wide screens). */
+.pf-cover { display: none; }
+.pf-hero-inner { --cover-h: 172px; --pad: clamp(16px, 4vw, 48px); }
+.pf-hero-inner > .pf-cover {
+  background:
+    radial-gradient(55% 130% at 88% 0%, rgba(255, 122, 26, .55), transparent 62%),
+    radial-gradient(45% 110% at 18% 110%, rgba(255, 178, 122, .16), transparent 70%),
+    linear-gradient(135deg, #2B2018, #140F0B);
+  box-shadow: inset 0 -3px 0 var(--pf-orange);
+  display: block; height: var(--cover-h); left: var(--pad); overflow: hidden; pointer-events: none; position: absolute; right: var(--pad); top: 0; z-index: 0;
+}
+/* faint pixel stars, thinning out to the left */
+.pf-hero-inner > .pf-cover::before {
+  background-image: radial-gradient(rgba(255, 226, 200, .75) 1px, transparent 1.6px);
+  background-size: 22px 22px; content: ""; inset: 0; position: absolute;
+  -webkit-mask-image: linear-gradient(90deg, transparent 5%, #000 70%); mask-image: linear-gradient(90deg, transparent 5%, #000 70%); opacity: .3;
+}
+/* the brand name, outlined and half sunk into the bottom edge */
+.pf-hero-inner > .pf-cover::after {
+  -webkit-text-stroke: 1.5px rgba(255, 178, 122, .3); bottom: -.2em; color: transparent; content: "HAMSTER HUB";
+  font-family: var(--pf-display); font-size: clamp(52px, 8.6vw, 132px); font-weight: 800; letter-spacing: .02em; line-height: 1;
+  position: absolute; right: 2%; white-space: nowrap;
+}
+.pf-hero-info, .pf-hero-info .pf-identity, .pf-hero-info .pf-identity-main, .pf-hero-info .pf-identity-text { display: contents; }
+.pf-hero-info .pf-avatar { display: none; }
+.pf-hero-inner { align-items: start; min-height: 0; padding-top: 0; row-gap: 0; }
+.pf-hero-badge { grid-area: badge; margin-top: 0; z-index: 3; }
+.pf-hero-info .pf-nick { grid-area: nick; margin: 18px 0 6px; position: relative; z-index: 1; }
+.pf-hero-info .pf-identity-line { align-self: start; grid-area: line; position: relative; z-index: 1; }
+.pf-hero-info .pf-link-line { align-self: start; grid-area: link; margin-top: 8px; position: relative; z-index: 1; }
+.pf-hero-info .pf-stats { grid-area: stats; margin-top: 22px; position: relative; z-index: 1; }
+.pf-hero-info .pf-tags { align-self: center; grid-area: tags; margin: 14px 0 0; position: relative; z-index: 1; }
+.pf-hero-info .pf-look { align-self: start; grid-area: look; margin: 14px 0 0; position: relative; z-index: 2; }
+.pf-hero-info .pf-invite-cta { grid-area: invite; margin-top: 14px; position: relative; z-index: 1; }
+.pf-hero-inner > .pf-showcase { grid-area: show; position: relative; z-index: 2; }
+/* the ⋯ menu sits on the cover's top-right corner */
+.pf-hero-info .pf-identity-actions { position: absolute; right: calc(var(--pad) + 10px); top: 12px; z-index: 4; }
+.pf-hero-info .pf-identity-actions > button { color: #FFF4E8; }
+
+/* wide screens: badge | numbers & buttons | featured work; name and details under the badge */
+@media (min-width: 1101px) {
+  .pf-hero-inner {
+    column-gap: clamp(20px, 2.6vw, 40px);
+    grid-template-areas:
+      "badge .      show"
+      "badge stats  show"
+      "badge tags   show"
+      "badge look   show"
+      "badge invite show"
+      "badge .      show"
+      "nick  nick   show"
+      "line  line   show"
+      "link  link   show";
+    grid-template-columns: 236px minmax(0, .95fr) minmax(0, 1.15fr);
+    grid-template-rows: var(--cover-h) auto auto auto auto minmax(0, 1fr) auto auto auto;
+    padding-bottom: 64px;
+  }
+  .pf-hero-badge { height: 438px; }
+  .pf-hero-info .pf-nick { margin-top: 4px; }
+  .pf-hero-inner > .pf-showcase { margin-top: 34px; }
+}
+/* tablets and phones: badge on the left with the name beside it, everything else full width below */
+@media (max-width: 1100px) {
+  .pf-hero-inner {
+    --cover-h: 150px;
+    column-gap: 18px;
+    grid-template-areas:
+      "badge  ."
+      "badge  nick"
+      "badge  line"
+      "badge  link"
+      "badge  ."
+      "stats  stats"
+      "tags   look"
+      "invite invite"
+      "show   show";
+    grid-template-columns: 200px minmax(0, 1fr);
+    grid-template-rows: var(--cover-h) auto auto auto minmax(0, 1fr) auto auto auto auto;
+  }
+  .pf-hero-badge { height: 330px; }
+  .pf-hero-badge .pf-lanyard { transform: scale(.72); }
+  .pf-hero-inner > .pf-showcase { margin-top: 26px; }
+  .pf-hero-inner:not(:has(.pf-tags)) .pf-look { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .pf-hero-inner { --cover-h: 104px; --pad: 0px; column-gap: 12px; grid-template-columns: 132px minmax(0, 1fr); padding: 0 16px 32px; }
+  .pf-hero-inner > .pf-cover { left: 0; right: 0; }
+  .pf-hero-inner > .pf-cover::after { font-size: 46px; }
+  .pf-hero-badge { height: 188px; margin-top: 0; }
+  .pf-hero-badge .pf-lanyard { transform: scale(.4); }
+  .pf-hero-info .pf-nick { margin: 12px 0 4px; }
+  .pf-hero-info .pf-stats { margin-top: 16px; }
+  .pf-hero-info .pf-tags, .pf-hero-info .pf-look { margin-top: 12px; }
+  .pf-hero-info .pf-identity-actions { right: 10px; top: 10px; }
+  .pf-hero-inner > .pf-showcase { margin-top: 22px; }
+}
