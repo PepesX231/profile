@@ -2129,3 +2129,11 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   .pf-hero-badge { height: 300px; }
   .pf-hero-badge .pf-lanyard { left: 50%; transform: scale(.55); }
 }
+
+/* course cards: plain ink cards, no coloured light edge or tint (restored; it was dropped by mistake in round 13) */
+.pf-course-list > li::before { display: none; }
+.pf-course-list > li::after { background: var(--ink-card); inset: 0; }
+.pf-course-list > li:hover, .pf-course-list > li.is-on { box-shadow: 0 22px 40px -22px rgba(29, 23, 18, .7); }
+/* the top menu is solid, so the badge strap no longer shows through it as a grey band */
+.pf-root .navbar, .pf-root[data-backdrop] .navbar.navbar--unified, .pf-root[data-backdrop="image"] .navbar.navbar--unified { background: #FFF8F0 !important; }
+.pf-root[data-backdrop="plain"] .navbar.navbar--unified, .pf-root[data-backdrop="image"] .navbar.navbar--unified { background: #FAFAF8 !important; }
