@@ -554,10 +554,12 @@ function AsciiHamsters() {
     };
     const measure = () => {
       const origin = stage.getBoundingClientRect();
-      shy = [...stage.querySelectorAll<HTMLElement>("[data-hamster-shy]")].map((element) => {
-        const box = element.getBoundingClientRect();
-        return new DOMRect(box.left - origin.left - 12, box.top - origin.top - 12, box.width + 24, box.height + 24);
-      });
+      // a box laid out with display: contents has no size of its own: use the boxes of its parts instead
+      const boxes = (element: Element): DOMRect[] => getComputedStyle(element).display === "contents"
+        ? [...element.children].flatMap(boxes)
+        : [element.getBoundingClientRect()];
+      shy = [...stage.querySelectorAll<HTMLElement>("[data-hamster-shy]")].flatMap(boxes).filter((box) => box.width && box.height).map((box) =>
+        new DOMRect(box.left - origin.left - 12, box.top - origin.top - 12, box.width + 24, box.height + 24));
     };
     const say = (hamster: Hamster, text: string, life = 60) => { hamster.emote = { text, life }; };
     const hop = (hamster: Hamster, power = 1) => { if (hamster.jump <= 0) hamster.jumpSpeed = cell * .55 * power; };
@@ -785,6 +787,8 @@ function AsciiHamsters() {
     // and a fast screen doesn't do double the work.
     let lastTime = -1;
     let owed = 0;
+    const phone = window.matchMedia("(max-width: 560px)");
+    let skip = false;
     const step = (now: number) => {
       frame = 0;
       owed += lastTime < 0 ? 1000 / 60 : Math.min(now - lastTime, 100);
@@ -799,7 +803,8 @@ function AsciiHamsters() {
         bits = bits.filter((bit) => { bit.y -= .35; return (bit.life -= 1) > 0; });
         moved = true;
       }
-      if (moved) draw();
+      // phones: draw every other frame (30 a second) to save battery and keep scrolling smooth; the walk speed is unchanged
+      if (moved && (!phone.matches || (skip = !skip))) draw();
       if (visible && !document.hidden && !motion.matches) frame = requestAnimationFrame(step);
     };
     const start = () => { if (!frame && !motion.matches && visible && !document.hidden) { lastTime = -1; owed = 0; frame = requestAnimationFrame(step); } };
@@ -965,9 +970,11 @@ function runContours(canvas: HTMLCanvasElement | OffscreenCanvas) {
   const tick = () => {
     timer = 0;
     if (!running) return;
-    time += .018;
+    // narrow screens (phones): half the frames, same speed
+    const slow = width < 600;
+    time += slow ? .036 : .018;
     draw();
-    timer = setTimeout(tick, 50);
+    timer = setTimeout(tick, slow ? 100 : 50);
   };
   return {
     resize(nextWidth: number, nextHeight: number, ratio: number) {
@@ -1176,10 +1183,11 @@ function TabSilk() {
         context.restore();
       }
     };
+    const phoneBar = window.matchMedia("(max-width: 560px)");
     const frame = (now: number) => {
       raf = 0;
       if (!visible || document.hidden || motion.matches) return;
-      if (now - last > 40) { last = now; paint(now); }
+      if (now - last > (phoneBar.matches ? 100 : 40)) { last = now; paint(now); }
       raf = requestAnimationFrame(frame);
     };
     const start = () => { if (!raf && visible && !document.hidden && !motion.matches) raf = requestAnimationFrame(frame); };
@@ -1370,6 +1378,15 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
   const [colors, setColors] = useState<Record<string, string>>({});
   const current = works[Math.min(index, Math.max(works.length - 1, 0))];
   const sources = works.map((game) => game.posterSrc || game.iconSrc || "").join("|");
+  // the header's endless animations (blob, glows, floating bits) pause while the header is scrolled out of view
+  useEffect(() => {
+    const hero = document.querySelector<HTMLElement>(".pf-hero");
+    if (!hero || typeof IntersectionObserver === "undefined") return;
+    // (a sliver of the header still showing above a section counts as out of view)
+    const observer = new IntersectionObserver(([entry]) => { hero.toggleAttribute("data-off", !entry.isIntersecting); }, { rootMargin: "-60px 0px 0px 0px" });
+    observer.observe(hero);
+    return () => { observer.disconnect(); hero.removeAttribute("data-off"); };
+  }, []);
   useEffect(() => {
     let live = true;
     works.forEach((game) => {

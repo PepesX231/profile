@@ -1917,3 +1917,35 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
   .pf-hero-info .pf-identity-actions { right: 10px; top: 10px; }
   .pf-hero-inner > .pf-showcase { margin-top: 22px; }
 }
+
+/* ══════════ round 10: speed ══════════
+   - the site's top menu blurred whatever moved behind it (lines, hamster): every frame had to be blurred again.
+     On the profile it is a plain, almost solid cream bar instead.
+   - the work picture and its words flew in with a blur; now only position and fade (cheap for the browser). */
+.pf-root .navbar, .pf-root .mobile-menu { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.pf-root .navbar { background: rgba(255, 248, 240, .97) !important; }
+.pf-root .mobile-menu { background: rgba(255, 248, 240, .99) !important; }
+@keyframes pf-fly-in {
+  0% { opacity: 0; rotate: 24deg; scale: .6; translate: 160px -120px; }
+  55% { opacity: 1; }
+  78% { rotate: -2deg; scale: 1.03; translate: -8px 6px; }
+  100% { rotate: 0deg; scale: 1; translate: 0 0; }
+}
+@keyframes pf-fly-out { to { opacity: 0; rotate: -18deg; scale: .75; translate: -240px 110px; } }
+@keyframes pf-copy-in { from { opacity: 0; translate: 70px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes pf-copy-out { to { opacity: 0; translate: -90px 0; } }
+
+/* the "แต่งโปรไฟล์" panel opens above the featured work (on phones it sits right above it) */
+.pf-hero-info .pf-look { z-index: 6; }
+.pf-hero-info .pf-identity-actions { z-index: 7; }
+/* phones: the panel spans the screen width (the button is on the right, so a panel hung from it ran off the edge) */
+@media (max-width: 560px) {
+  .pf-hero-info .pf-look { position: static; }
+  .pf-hero-info .pf-look-panel { left: 16px; right: 16px; top: auto; width: auto; max-width: none; z-index: 8; }
+}
+/* the blob no longer reshapes its corners (that repainted it every frame, forever); it keeps its shape and sways gently */
+@keyframes pf-blob {
+  0%, 100% { rotate: -1.2deg; scale: 1; }
+  50% { rotate: 1.2deg; scale: 1.025; }
+}
+.pf-hero[data-off] *, .pf-hero[data-off] *::before, .pf-hero[data-off] *::after { animation-play-state: paused !important; }
