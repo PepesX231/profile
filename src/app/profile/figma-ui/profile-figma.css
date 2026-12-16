@@ -1949,3 +1949,72 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
   50% { rotate: 1.2deg; scale: 1.025; }
 }
 .pf-hero[data-off] *, .pf-hero[data-off] *::before, .pf-hero[data-off] *::after { animation-play-state: paused !important; }
+
+/* ══════════ round 11 ══════════ */
+/* each section is only as tall as its own content (no empty screen under a short works list) */
+.pf-tabpanel { min-height: 0; }
+.pf-tabset { padding-bottom: clamp(40px, 6vw, 80px); }
+
+/* cover: full width, edge to edge, in the colours of the chosen background */
+.pf-hero-inner > .pf-cover {
+  background:
+    radial-gradient(55% 130% at 88% 0%, var(--cover-glow, rgba(255, 122, 26, .55)), transparent 62%),
+    radial-gradient(45% 110% at 18% 110%, rgba(255, 255, 255, .08), transparent 70%),
+    linear-gradient(135deg, var(--cover-top, #2B2018), var(--cover-bottom, #140F0B));
+  left: 0; right: 0;
+}
+.pf-root[data-backdrop="image"] .pf-hero-inner > .pf-cover { opacity: .82; }
+.pf-hero-info .pf-identity-actions { right: 14px; }
+/* picker chip: cover colour on top, background colour below */
+.pf-look-backdrop i { border: 1px solid rgba(29, 23, 18, .15); }
+
+/* course pictures are wide course cards (title left, hamster right): show the hamster side in the tall pillars */
+.pf-skyline-row img { object-position: 72% 50%; }
+
+/* the chosen tab is frosted glass (bottom bar on phones, top bar on computers) */
+.pf-root .pf-tabs-inner [role="tab"][aria-selected="true"] {
+  -webkit-backdrop-filter: blur(10px) saturate(1.6); backdrop-filter: blur(10px) saturate(1.6);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 60%, rgba(255, 255, 255, .16));
+  border: 1px solid rgba(255, 255, 255, .45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 8px 22px -10px rgba(0, 0, 0, .6);
+  color: #fff;
+}
+@media (max-width: 560px) {
+  .pf-root .pf-tabs-inner [role="tab"][aria-selected="true"] { background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .pf-tab-bubble, .pf-page .pf-tab-bubble {
+    -webkit-backdrop-filter: blur(10px) saturate(1.6); backdrop-filter: blur(10px) saturate(1.6);
+    background: linear-gradient(160deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 60%, rgba(255, 255, 255, .16));
+    border: 1px solid rgba(255, 255, 255, .45); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 8px 22px -10px rgba(0, 0, 0, .7);
+  }
+}
+
+/* ── fixes from the phone review ── */
+@media (max-width: 560px) {
+  /* the swinging badge no longer reaches the name */
+  .pf-hero-inner { grid-template-columns: 150px minmax(0, 1fr); }
+  .pf-hero-badge .pf-lanyard { transform: scale(.38); }
+  /* tap targets of at least 44px, text of at least 13px */
+  .pf-hero-info .pf-identity-actions > button { min-height: 44px; min-width: 44px; }
+  .pf-hero-info .pf-link-line > * { align-items: center; display: inline-flex; min-height: 44px; }
+  .pf-stats dt { font-size: 13px; }
+  .pf-root .pf-tabs-inner [role="tab"], .pf-root .pf-tabs-inner [role="tab"][aria-selected="true"] { font-size: 13px; }
+  /* featured work: room between the open button and the small pictures */
+  .pf-showcase .pf-feature-copy { bottom: 92px; }
+  /* แต่งโปรไฟล์ opens as a sheet from the bottom of the screen, buttons big enough for a thumb */
+  .pf-hero-info .pf-look-panel {
+    border-radius: 20px 20px 0 0 !important; bottom: 0; box-shadow: 0 -18px 40px -12px rgba(29, 23, 18, .45);
+    left: 0; max-height: 80svh; overflow: auto; padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px)); position: fixed; right: 0; top: auto; z-index: 60;
+  }
+  .pf-look-panel .pf-look-swatch { height: 44px; width: 44px; }
+  .pf-look-panel .pf-look-backdrop { min-height: 44px; }
+  .pf-look-panel .pf-look-actions { gap: 10px; }
+  .pf-look-panel .pf-look-actions > * { flex: 1; justify-content: center; min-height: 48px; }
+}
+@media (max-width: 560px) {
+  .pf-hero-badge .pf-lanyard { left: 42%; }
+  .pf-hero-info .pf-nick, .pf-hero-info .pf-identity-line, .pf-hero-info .pf-link-line { padding-left: 6px; }
+}
+@media (max-width: 560px) {
+  /* while the แต่งโปรไฟล์ sheet is open it takes the bottom bar's place */
+  .pf-root:has(.pf-look-panel) .pf-tabs { display: none; }
+  .pf-hero-info .pf-nick, .pf-hero-info .pf-identity-line, .pf-hero-info .pf-link-line { padding-left: 14px; }
+}

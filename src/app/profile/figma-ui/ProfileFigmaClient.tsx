@@ -262,6 +262,16 @@ const BACKDROPS: Array<{ label: string; banner: Look["banner"] }> = [
   { label: "ฟ้า", banner: { mode: "color", color: "#E1EEFB" } },
   { label: "ม่วง", banner: { mode: "color", color: "#ECEAFD" } },
 ];
+/** The cover strip follows the chosen background: each background has its own deep cover colours and glow. */
+type Cover = { top: string; bottom: string; glow: string };
+const COVER_DEFAULT: Cover = { top: "#2B2018", bottom: "#140F0B", glow: "rgba(255, 122, 26, .55)" };
+const COVERS: Record<string, Cover> = {
+  "#FFE3C2": { top: "#C2410C", bottom: "#431407", glow: "rgba(255, 196, 120, .6)" },
+  "#DDF3E8": { top: "#0F5D4C", bottom: "#062A24", glow: "rgba(61, 255, 168, .4)" },
+  "#E1EEFB": { top: "#1E3A8A", bottom: "#0B1533", glow: "rgba(96, 165, 250, .55)" },
+  "#ECEAFD": { top: "#4C1D95", bottom: "#1E0B3D", glow: "rgba(196, 92, 255, .5)" },
+};
+const coverOf = (banner: Look["banner"]): Cover => (banner.mode === "color" && banner.color && COVERS[banner.color.toUpperCase()]) || COVER_DEFAULT;
 const ROLE_TAGS: Record<string, string> = { developer: "สายเขียนโค้ด", programmer: "สายเขียนโค้ด", designer: "สายออกแบบ", artist: "สายวาด", "game designer": "สายออกแบบเกม" };
 
 function lookOf(custom?: ProfileCustomization): Look {
@@ -1099,11 +1109,11 @@ function LookPicker({ value, onPreview, onSave }: { value: Look; onPreview: (loo
               <button type="button" key={tone} className="pf-look-swatch" aria-pressed={draft.tone === tone} aria-label={`บัตรสี${TONES[tone].label}`} style={{ background: TONES[tone].bg }} onClick={() => pick({ ...draft, tone })} />
             ))}
           </div>
-          <p className="pf-look-label">พื้นหลัง</p>
+          <p className="pf-look-label">ปกและพื้นหลัง</p>
           <div className="pf-look-row">
             {BACKDROPS.map((option) => (
               <button type="button" key={option.label} className="pf-look-backdrop" aria-pressed={sameBackdrop(option.banner)} onClick={() => pick({ ...draft, banner: option.banner })}>
-                <i style={{ background: option.banner.mode === "color" ? option.banner.color : undefined }} data-auto={option.banner.mode === "auto" ? "true" : undefined} />{option.label}
+                <i style={{ background: `linear-gradient(${coverOf(option.banner).top} 0 50%, ${option.banner.mode === "color" ? option.banner.color : "#FFF4E8"} 50% 100%)` }} />{option.label}
               </button>
             ))}
           </div>
@@ -1245,7 +1255,9 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
       // and must not be used: there the section simply starts a little below the top edge.
       const target = () => {
         const pinned = getComputedStyle(bar).position === "fixed";
-        const offset = pinned ? 12 : (parseFloat(getComputedStyle(bar).top) || 0);
+        // (on phones the site's menu bar stays at the top of the screen: start the section below it)
+        const menu = document.querySelector<HTMLElement>(".navbar");
+        const offset = pinned ? (menu ? menu.getBoundingClientRect().height : 0) + 12 : (parseFloat(getComputedStyle(bar).top) || 0);
         const section = pinned ? root.querySelector<HTMLElement>(".pf-tabpanel") ?? root : root;
         return Math.max(0, section.getBoundingClientRect().top + window.scrollY - offset);
       };
@@ -2401,7 +2413,7 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
   const backdropMode = backdrop.mode === "image" && backdrop.imageUrl ? "image" : backdrop.mode === "color" ? "color" : "auto";
   const heroStyle = { "--hero-bg": backdrop.mode === "color" && backdrop.color ? backdrop.color : undefined, backgroundImage: backdrop.mode === "image" && backdrop.imageUrl ? `linear-gradient(rgba(29,23,18,${backdrop.overlay ?? 0.25}), rgba(29,23,18,${backdrop.overlay ?? 0.25})), url("${backdrop.imageUrl.replace(/["\\\s]/g, encodeURIComponent)}")` : undefined } as React.CSSProperties;
   // Kept here, not in ProfileTabs, so coming Back from a course or project lands on the same tab.
-  const [profileTab, setProfileTab] = useState("pf-works");
+  const [profileTab, setProfileTab] = useState("pf-courses");
 
   const signOut = async () => { await logout(); router.push("/"); };
   const upload = readOnly ? undefined : <SubmitProjectPanel triggerClassName="pf-pill pf-pill--ghost" triggerLabel="+ อัปโหลดผลงาน" href="/nest" onDone={() => router.refresh()} />;
@@ -2438,8 +2450,8 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
         {backdropMode === "image" ? null : <AsciiHamsters />}
         <section className="pf-hero">
           <div className="pf-hero-inner">
-            {/* the cover strip the badge hangs from */}
-            <div className="pf-cover" aria-hidden="true" />
+            {/* the cover strip the badge hangs from; its colours follow the chosen background */}
+            <div className="pf-cover" aria-hidden="true" style={{ "--cover-top": coverOf(backdrop).top, "--cover-bottom": coverOf(backdrop).bottom, "--cover-glow": coverOf(backdrop).glow } as React.CSSProperties} />
             <div className="pf-hero-badge">
               <LanyardBadge nick={nick || name} name={name} avatar={avatar} tag={badgeTag} footer={[grade, member.slug ? `@${member.slug}` : ""].filter(Boolean).join(" | ")} tone={shownLook.tone} />
             </div>
@@ -2458,10 +2470,10 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
           </div>
         </section>
         <ProfileTabs active={profileTab} setActive={setProfileTab} tabs={([
-          { id: "pf-works", label: "ผลงาน", content: <WorksPanel games={games} onDetails={openProject} uploadSlot={upload} readOnly={readOnly} /> },
+          rows.length || coursesLoading || coursesFailed ? { id: "pf-courses", label: "คอร์ส", content: <CourseTimeline games={games} member={member} readOnly={readOnly} rows={rows} loading={coursesLoading} failed={coursesFailed} onRetry={retryCourses} onOpen={(id) => setView({ name: "course", id })} /> } : null,
           hasSkills ? { id: "pf-skills", label: "เก่งอะไร", content: <SkillsSection scores={scores} roles={roleTags} nowBuilding={member.profileCustomization?.nowBuilding} tools={tools} /> } : null,
           hasReviews ? { id: "pf-reviews", label: "รีวิว", content: <ReviewsSection reports={reports} /> } : null,
-          rows.length || coursesLoading || coursesFailed ? { id: "pf-courses", label: "คอร์ส", content: <CourseTimeline games={games} member={member} readOnly={readOnly} rows={rows} loading={coursesLoading} failed={coursesFailed} onRetry={retryCourses} onOpen={(id) => setView({ name: "course", id })} /> } : null,
+          { id: "pf-works", label: "ผลงาน", content: <WorksPanel games={games} onDetails={openProject} uploadSlot={upload} readOnly={readOnly} /> },
         ] as Array<ProfileTab | null>).filter((tab): tab is ProfileTab => Boolean(tab))} />
         </div>
       </>
