@@ -1826,9 +1826,7 @@ const SKYLINE = [0.86, 1, 0.72, 0.94, 0.8, 0.98, 0.76];
 /** The skyline's bottom cut, left to right, in 0..1 box units; drawn back right to left to close the clip. */
 const WAVE_BACK = "C0.62,0.56 0.3,1.04 0,0.92";
 /* The timeline light: one fine line with a soft glow, and light that travels along it from the first course to the last. */
-const AURORA = [
-  { id: "spark", drop: .065, colors: ["#FFFFFF", "#FFFFFF"], pulse: true },
-];
+const AURORA: Array<{ id: string; drop: number; colors: string[]; pulse: boolean }> = [];
 
 /**
  * The line under the course pictures, drawn as an aurora (from the refs): short green rays standing on the line,
@@ -1880,7 +1878,7 @@ function AuroraLine() {
         const length = reach * (.45 + .4 * (.5 + .5 * Math.sin(u * 5.2 + seed * 1.7)) + .25 * streak);
         const shade = ink.createLinearGradient(0, base + 3, 0, base - length);
         shade.addColorStop(0, "rgba(0,0,0,0)");
-        shade.addColorStop(.06, colors[0]);
+        shade.addColorStop(.18, colors[0]);
         shade.addColorStop(.4, colors[1]);
         shade.addColorStop(.8, colors[2]);
         shade.addColorStop(1, "rgba(0,0,0,0)");
@@ -1895,28 +1893,6 @@ function AuroraLine() {
       context.globalAlpha = 1;
       context.drawImage(layer, 0, 0);
       context.filter = "none";
-    };
-    const thread = (context: CanvasRenderingContext2D, width: number, lineHeight: number) => {
-      const points = curve(width, lineHeight, .065);
-      const trace = () => { context.beginPath(); points.forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y))); };
-      const along = context.createLinearGradient(0, 0, width, 0);
-      along.addColorStop(0, "#2BE3C8");
-      along.addColorStop(.45, "#3DFFA8");
-      along.addColorStop(.8, "#7B6BFF");
-      along.addColorStop(1, "#C45CFF");
-      context.lineCap = "round";
-      context.filter = "blur(6px)";
-      context.globalAlpha = .75;
-      context.strokeStyle = along;
-      context.lineWidth = 10;
-      trace();
-      context.stroke();
-      context.filter = "none";
-      context.globalAlpha = 1;
-      context.lineWidth = 2;
-      context.strokeStyle = "rgba(235, 255, 246, .95)";
-      trace();
-      context.stroke();
     };
     const paint = () => {
       const width = Math.max(1, box.clientWidth);
@@ -1934,7 +1910,6 @@ function AuroraLine() {
       two.setTransform(ratio, 0, 0, ratio, 0, 0);
       const reach = Math.min(110, lineHeight * .3);
       rays(one, width, lineHeight, lineHeight + extra, 1.3, ["rgba(46, 230, 140, .95)", "rgba(43, 214, 170, .6)", "rgba(130, 90, 255, .35)"], reach, 1);
-      thread(one, width, lineHeight);
       rays(two, width, lineHeight, lineHeight + extra, 4.4, ["rgba(110, 255, 200, .85)", "rgba(80, 200, 255, .45)", "rgba(210, 90, 255, .4)"], reach * 1.25, .7);
     };
     let pending = 0;
@@ -1978,7 +1953,7 @@ function CourseTimeline({ games = [], member, rows, loading, failed, onRetry, on
             ))}
           </div>
           <AuroraLine />
-          {/* a small light that travels along the line */}
+
           {AURORA.map((ribbon) => (
             <svg key={ribbon.id} className={`pf-aurora pf-aurora--${ribbon.id}`} viewBox="0 0 1 1" preserveAspectRatio="none">
               <defs>
