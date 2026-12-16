@@ -1624,3 +1624,34 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
   .pf-showcase { height: 500px; }
   .pf-shot { right: 3%; width: 86%; }
 }
+
+/* ══════════ round 5 ══════════ */
+/* every tab is at least a screen tall, so switching to a short one doesn't pull the page back up */
+.pf-tabpanel { min-height: calc(100vh - 120px); min-height: calc(100svh - 120px); }
+
+/* picker: small pictures again, side by side, no numbers */
+.pf-showcase .pf-showcase-thumbs { gap: 8px; }
+.pf-showcase .pf-showcase-thumbs button,
+.pf-showcase .pf-showcase-thumbs button + button {
+  aspect-ratio: 3 / 2; background: #fff; border: 2px solid rgba(255, 255, 255, .9); height: auto; opacity: .7; width: 46px;
+  box-shadow: 0 6px 12px -8px rgba(0, 0, 0, .6);
+}
+.pf-showcase .pf-showcase-thumbs button::after { display: none; }
+.pf-showcase .pf-showcase-thumbs button:hover { opacity: 1; translate: 0 -2px; }
+.pf-showcase .pf-showcase-thumbs button[aria-pressed="true"] { border-color: #fff; opacity: 1; scale: 1.12; translate: 0 -3px; }
+.pf-showcase .pf-showcase-thumbs button img { display: block; height: 100%; object-fit: cover; width: 100%; }
+.pf-showcase .pf-thumb-timer { background: #fff; bottom: -7px; height: 2px; left: 0; width: 100%; }
+
+/* speed: the shine on the work picture moves with transform (no repaint each frame); it looks the same */
+.pf-shot-shine { background: none !important; overflow: hidden; transition: none; }
+.pf-shot-shine::before {
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, .55) 48%, rgba(255, 220, 180, .35) 54%, rgba(255, 255, 255, 0) 66%);
+  bottom: 0; content: ""; left: 0; position: absolute; top: 0; width: 300%;
+  transform: translateX(calc(-33.333% + var(--mx) * 106.667%)); transition: transform .35s cubic-bezier(.2, .8, .2, 1); will-change: transform;
+}
+.pf-showcase:not(:hover) .pf-shot-shine { animation: none; }
+.pf-showcase:not(:hover) .pf-shot-shine::before { animation: pf-sheen-move 4s 1s ease-in-out infinite; }
+@keyframes pf-sheen-move { 0%, 100% { transform: translateX(-73.333%); } 50% { transform: translateX(6.667%); } }
+@media (prefers-reduced-motion: reduce) { .pf-showcase:not(:hover) .pf-shot-shine::before { animation: none; } }
+/* speed: the morphing blob gets its own layer, so its reshaping doesn't repaint the title and buttons on top of it */
+.pf-showcase .pf-feature-blob { will-change: transform; }

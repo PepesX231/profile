@@ -900,98 +900,149 @@ function AsciiHamsters() {
 }
 
 /**
+ * Draws the drifting contour lines onto a canvas and keeps them moving, about 20 frames a second.
+ * Self-contained on purpose (no outside names): the page runs it inside a background worker when the
+ * browser can, so the drawing never slows down scrolling or the hamsters, and on the page itself when it can't.
+ */
+function runContours(canvas: HTMLCanvasElement | OffscreenCanvas) {
+  const context = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  const gap = 14;
+  const levels = [-1.8, -1.35, -.9, -.45, 0, .45, .9, 1.35, 1.8];
+  let width = 0;
+  let height = 0;
+  let columns = 0;
+  let rows = 0;
+  let field = new Float32Array(0);
+  let time = Math.random() * 100;
+  let timer: ReturnType<typeof setTimeout> | 0 = 0;
+  let running = false;
+  const sample = (x: number, y: number, t: number) =>
+    Math.sin(x * .0062 + Math.sin(y * .0047 + t * .31) * 1.6)
+    + Math.sin(y * .0071 + Math.sin(x * .0053 - t * .23) * 1.4)
+    + .55 * Math.sin((x + y) * .0039 + t * .17);
+  // Marching squares; a frame allocates nothing.
+  const draw = () => {
+    if (!context) return;
+    const stride = columns + 1;
+    for (let row = 0; row <= rows; row += 1) for (let column = 0; column <= columns; column += 1) field[row * stride + column] = sample(column * gap, row * gap, time);
+    context.clearRect(0, 0, width, height);
+    context.lineWidth = 1;
+    for (let index = 0; index < levels.length; index += 1) {
+      const level = levels[index];
+      context.strokeStyle = index === 4 ? "rgba(168, 66, 12, .22)" : "rgba(90, 46, 20, .13)";
+      context.beginPath();
+      for (let row = 0; row < rows; row += 1) {
+        const top = row * stride, below = top + stride, y = row * gap;
+        for (let column = 0; column < columns; column += 1) {
+          const a = field[top + column], b = field[top + column + 1], c = field[below + column + 1], d = field[below + column];
+          const kind = (a > level ? 8 : 0) | (b > level ? 4 : 0) | (c > level ? 2 : 0) | (d > level ? 1 : 0);
+          if (kind === 0 || kind === 15) continue;
+          const x = column * gap;
+          const tx = x + gap * ((level - a) / (b - a || 1e-6));
+          const ry = y + gap * ((level - b) / (c - b || 1e-6));
+          const bx = x + gap * ((level - d) / (c - d || 1e-6));
+          const ly = y + gap * ((level - a) / (d - a || 1e-6));
+          switch (kind) {
+            case 1: case 14: context.moveTo(x, ly); context.lineTo(bx, y + gap); break;
+            case 2: case 13: context.moveTo(bx, y + gap); context.lineTo(x + gap, ry); break;
+            case 3: case 12: context.moveTo(x, ly); context.lineTo(x + gap, ry); break;
+            case 4: case 11: context.moveTo(tx, y); context.lineTo(x + gap, ry); break;
+            case 5: context.moveTo(x, ly); context.lineTo(tx, y); context.moveTo(bx, y + gap); context.lineTo(x + gap, ry); break;
+            case 6: case 9: context.moveTo(tx, y); context.lineTo(bx, y + gap); break;
+            case 7: case 8: context.moveTo(x, ly); context.lineTo(tx, y); break;
+            default: context.moveTo(tx, y); context.lineTo(x + gap, ry); context.moveTo(x, ly); context.lineTo(bx, y + gap);
+          }
+        }
+      }
+      context.stroke();
+    }
+  };
+  const tick = () => {
+    timer = 0;
+    if (!running) return;
+    time += .018;
+    draw();
+    timer = setTimeout(tick, 50);
+  };
+  return {
+    resize(nextWidth: number, nextHeight: number, ratio: number) {
+      width = nextWidth;
+      height = nextHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context?.setTransform(ratio, 0, 0, ratio, 0, 0);
+      columns = Math.ceil(width / gap);
+      rows = Math.ceil(height / gap);
+      field = new Float32Array((columns + 1) * (rows + 1));
+      draw();
+    },
+    run(on: boolean) {
+      running = on;
+      if (on && !timer) timer = setTimeout(tick, 50);
+      if (!on && timer) { clearTimeout(timer); timer = 0; }
+    },
+  };
+}
+
+type ContourMessage = { type: "init"; canvas: OffscreenCanvas } | { type: "resize"; width: number; height: number; ratio: number } | { type: "run"; on: boolean };
+
+const contourWorkers = new WeakMap<HTMLCanvasElement, Worker>();
+
+/** Starts runContours in a worker made from its own source (no extra file, nothing fetched). Null if the browser can't.
+ *  A canvas can be handed to a worker only once, so a canvas keeps its worker if the effect runs again. */
+function contourWorker(canvas: HTMLCanvasElement) {
+  const existing = contourWorkers.get(canvas);
+  if (existing) return existing;
+  if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || !("transferControlToOffscreen" in canvas)) return null;
+  try {
+    const source = `const runContours = ${runContours.toString()};
+let painter = null;
+self.onmessage = (event) => {
+  const message = event.data;
+  if (message.type === "init") painter = runContours(message.canvas);
+  else if (message.type === "resize") painter && painter.resize(message.width, message.height, message.ratio);
+  else if (message.type === "run") painter && painter.run(message.on);
+};`;
+    const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+    const worker = new Worker(url);
+    URL.revokeObjectURL(url);
+    const offscreen = canvas.transferControlToOffscreen();
+    worker.postMessage({ type: "init", canvas: offscreen } satisfies ContourMessage, [offscreen]);
+    contourWorkers.set(canvas, worker);
+    return worker;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Backdrop from the two refs: slow-drifting contour lines (topographic map) over soft warm glows.
- * A fixed canvas behind the page; about 30 frames a second, stops when the tab is hidden, still for reduced motion.
+ * A fixed canvas behind the page; stops when the tab is hidden, still for reduced motion.
  */
 function ContourBackdrop() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
-    const context = canvas?.getContext("2d");
-    if (!canvas || !context) return;
+    if (!canvas) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const gap = 14;
-    const levels = [-1.8, -1.35, -.9, -.45, 0, .45, .9, 1.35, 1.8];
-    let width = 0;
-    let height = 0;
-    let columns = 0;
-    let rows = 0;
-    let field = new Float32Array(0);
-    let frame = 0;
-    let time = Math.random() * 100;
-    let last = 0;
-    const sample = (x: number, y: number, t: number) =>
-      Math.sin(x * .0062 + Math.sin(y * .0047 + t * .31) * 1.6)
-      + Math.sin(y * .0071 + Math.sin(x * .0053 - t * .23) * 1.4)
-      + .55 * Math.sin((x + y) * .0039 + t * .17);
-    // Marching squares, written so a frame allocates nothing (the old version made small arrays per cell,
-    // which kept the garbage collector busy and made the page stutter). The picture is the same.
-    const draw = () => {
-      const stride = columns + 1;
-      for (let row = 0; row <= rows; row += 1) for (let column = 0; column <= columns; column += 1) field[row * stride + column] = sample(column * gap, row * gap, time);
-      context.clearRect(0, 0, width, height);
-      context.lineWidth = 1;
-      for (let index = 0; index < levels.length; index += 1) {
-        const level = levels[index];
-        context.strokeStyle = index === 4 ? "rgba(168, 66, 12, .22)" : "rgba(90, 46, 20, .13)";
-        context.beginPath();
-        for (let row = 0; row < rows; row += 1) {
-          const top = row * stride, below = top + stride, y = row * gap;
-          for (let column = 0; column < columns; column += 1) {
-            const a = field[top + column], b = field[top + column + 1], c = field[below + column + 1], d = field[below + column];
-            const kind = (a > level ? 8 : 0) | (b > level ? 4 : 0) | (c > level ? 2 : 0) | (d > level ? 1 : 0);
-            if (kind === 0 || kind === 15) continue;
-            const x = column * gap;
-            const tx = x + gap * ((level - a) / (b - a || 1e-6));
-            const ry = y + gap * ((level - b) / (c - b || 1e-6));
-            const bx = x + gap * ((level - d) / (c - d || 1e-6));
-            const ly = y + gap * ((level - a) / (d - a || 1e-6));
-            switch (kind) {
-              case 1: case 14: context.moveTo(x, ly); context.lineTo(bx, y + gap); break;
-              case 2: case 13: context.moveTo(bx, y + gap); context.lineTo(x + gap, ry); break;
-              case 3: case 12: context.moveTo(x, ly); context.lineTo(x + gap, ry); break;
-              case 4: case 11: context.moveTo(tx, y); context.lineTo(x + gap, ry); break;
-              case 5: context.moveTo(x, ly); context.lineTo(tx, y); context.moveTo(bx, y + gap); context.lineTo(x + gap, ry); break;
-              case 6: case 9: context.moveTo(tx, y); context.lineTo(bx, y + gap); break;
-              case 7: case 8: context.moveTo(x, ly); context.lineTo(tx, y); break;
-              default: context.moveTo(tx, y); context.lineTo(x + gap, ry); context.moveTo(x, ly); context.lineTo(bx, y + gap); // 10
-            }
-          }
-        }
-        context.stroke();
-      }
+    const worker = contourWorker(canvas);
+    const local = worker ? null : runContours(canvas);
+    const send = (message: ContourMessage) => {
+      if (worker) worker.postMessage(message);
+      else if (local && message.type === "resize") local.resize(message.width, message.height, message.ratio);
+      else if (local && message.type === "run") local.run(message.on);
     };
-    const step = (now: number) => {
-      frame = requestAnimationFrame(step);
-      if (now - last < 50) return;
-      last = now;
-      time += .018; // 20 frames a second at the same drift speed as before
-      draw();
-    };
-    const start = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      if (!motion.matches && !document.hidden) frame = requestAnimationFrame(step);
-    };
-    const resize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.round(width * ratio);
-      canvas.height = Math.round(height * ratio);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      columns = Math.ceil(width / gap);
-      rows = Math.ceil(height / gap);
-      field = new Float32Array((columns + 1) * (rows + 1));
-      draw();
-    };
+    const resize = () => send({ type: "resize", width: window.innerWidth, height: window.innerHeight, ratio: Math.min(window.devicePixelRatio || 1, 2) });
+    const start = () => send({ type: "run", on: !motion.matches && !document.hidden });
     window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", start);
     motion.addEventListener("change", start);
     resize();
     start();
     return () => {
-      cancelAnimationFrame(frame);
+      send({ type: "run", on: false });
+      // end the worker only when the canvas is really gone (not on a quick re-run of this effect)
+      if (worker) setTimeout(() => { if (!canvas.isConnected) { worker.terminate(); contourWorkers.delete(canvas); } }, 0);
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", start);
       motion.removeEventListener("change", start);
@@ -1001,7 +1052,8 @@ function ContourBackdrop() {
     <div className="pf-ambient" aria-hidden="true">
       <i className="pf-glow pf-glow--a" />
       <i className="pf-glow pf-glow--b" />
-      <canvas ref={canvasRef} />
+      {/* keyed so a remount (e.g. fast refresh) gets a fresh canvas: one handed to a worker can't be reused */}
+      <canvas ref={canvasRef} key="contours" />
     </div>
   );
 }
@@ -1158,7 +1210,28 @@ type ProfileTab = { id: string; label: string; content: ReactNode };
 
 function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: string; setActive: (id: string) => void }) {
   const listRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const current = tabs.find((tab) => tab.id === active) ?? tabs[0];
+  // Clicking a tab takes you down to it: the bar settles at its sticky spot and the new section starts right under it.
+  const open = (id: string) => {
+    setActive(id);
+    requestAnimationFrame(() => {
+      const root = rootRef.current;
+      const bar = root?.querySelector<HTMLElement>(".pf-tabs");
+      if (!root || !bar) return;
+      const target = () => root.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(bar).top) || 0);
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // the site's top menu hides while scrolling down, which moves the bar's sticky spot; settle once the scroll ends
+      // (only right after this click, and only if a scroll really happens, so it never pulls back a later scroll of yours)
+      const clicked = performance.now();
+      if ("onscrollend" in window && Math.abs(target() - window.scrollY) > 2) {
+        window.addEventListener("scrollend", () => {
+          if (performance.now() - clicked < 1500 && Math.abs(target() - window.scrollY) > 2) window.scrollTo({ top: target() });
+        }, { once: true });
+      }
+      window.scrollTo({ top: target(), behavior: still ? "auto" : "smooth" });
+    });
+  };
   if (!current) return null;
   const move = (step: number) => {
     const index = tabs.findIndex((tab) => tab.id === current.id);
@@ -1167,7 +1240,7 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
     listRef.current?.querySelector<HTMLButtonElement>(`[data-tab="${next.id}"]`)?.focus();
   };
   return (
-    <div className="pf-tabset">
+    <div className="pf-tabset" ref={rootRef}>
       <div className="pf-tabs">
         <TabSilk />
         <div className="pf-tabs-inner" role="tablist" aria-label="ส่วนของโปรไฟล์" ref={listRef} onKeyDown={(event) => {
@@ -1175,7 +1248,7 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
           if (event.key === "ArrowLeft") { event.preventDefault(); move(-1); }
         }}>
           {tabs.map((tab) => (
-            <button type="button" role="tab" key={tab.id} id={`${tab.id}-tab`} data-tab={tab.id} aria-selected={tab.id === current.id} aria-controls={`${tab.id}-panel`} tabIndex={tab.id === current.id ? 0 : -1} onClick={() => setActive(tab.id)}>{tab.label}</button>
+            <button type="button" role="tab" key={tab.id} id={`${tab.id}-tab`} data-tab={tab.id} aria-selected={tab.id === current.id} aria-controls={`${tab.id}-panel`} tabIndex={tab.id === current.id ? 0 : -1} onClick={() => open(tab.id)}>{tab.label}</button>
           ))}
         </div>
       </div>
@@ -1340,7 +1413,7 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
         <div className="pf-showcase-thumbs" role="group" aria-label={`เลือกผลงานเด่น จาก ${works.length} ชิ้น`}>
           {works.map((game, gameIndex) => (
             <button type="button" key={game.id} aria-pressed={gameIndex === index} aria-label={game.title} title={game.title} style={{ "--tilt": `${TILTS[gameIndex % TILTS.length]}deg` } as React.CSSProperties} onClick={() => choose(gameIndex)}>
-              <span aria-hidden="true">{gameIndex + 1}</span>
+              {game.posterSrc || game.iconSrc ? <img src={game.posterSrc || game.iconSrc} alt="" /> : <span aria-hidden="true">{gameIndex + 1}</span>}
               {gameIndex === index ? (
                 <i className="pf-thumb-timer" key={`timer-${current.id}`} style={{ animationDuration: `${SHOWCASE_SECONDS}s` }} aria-hidden="true" onAnimationEnd={() => choose((index + 1) % works.length)} />
               ) : null}
