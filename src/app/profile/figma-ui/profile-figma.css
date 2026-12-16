@@ -2018,3 +2018,34 @@ html:has(.pf-root)::-webkit-scrollbar-button { display: none; height: 0; }
   .pf-root:has(.pf-look-panel) .pf-tabs { display: none; }
   .pf-hero-info .pf-nick, .pf-hero-info .pf-identity-line, .pf-hero-info .pf-link-line { padding-left: 14px; }
 }
+
+/* ══════════ round 12 ══════════ */
+/* the page scrollbar is gone (the page still scrolls with the wheel, the keys and a finger) */
+html:has(.pf-root) { scrollbar-width: none; }
+html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
+
+/* cover: from the left edge of the screen to the right edge, at every width */
+.pf-hero-inner > .pf-cover { left: calc(50% - 50vw); right: calc(50% - 50vw); }
+
+/* cover pictures the owner can pick (ลายบนปก); "stars" is the original look */
+.pf-cover[data-pattern="grid"]::before {
+  background-image: linear-gradient(rgba(255, 236, 214, .5) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 236, 214, .5) 1px, transparent 1px);
+  background-size: 26px 26px; opacity: .22;
+}
+.pf-cover[data-pattern="rings"]::before {
+  background-image: repeating-radial-gradient(circle at 78% 120%, transparent 0 22px, rgba(255, 236, 214, .6) 23px 24px, transparent 25px 46px);
+  background-size: auto; opacity: .3;
+}
+.pf-cover[data-pattern="stripes"]::before {
+  background-image: repeating-linear-gradient(-45deg, rgba(255, 236, 214, .55) 0 2px, transparent 2px 18px);
+  background-size: auto; opacity: .2;
+}
+.pf-cover[data-pattern="plain"]::before { display: none; }
+
+/* the little previews in the picker */
+.pf-cover-chip { background: linear-gradient(135deg, var(--cover-top), var(--cover-bottom)) !important; overflow: hidden; position: relative; }
+.pf-cover-chip::before { content: ""; inset: 0; position: absolute; }
+.pf-cover-chip[data-pattern="stars"]::before { background-image: radial-gradient(rgba(255, 236, 214, .9) 1px, transparent 1.5px); background-size: 6px 6px; }
+.pf-cover-chip[data-pattern="grid"]::before { background-image: linear-gradient(rgba(255, 236, 214, .6) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 236, 214, .6) 1px, transparent 1px); background-size: 6px 6px; }
+.pf-cover-chip[data-pattern="rings"]::before { background-image: repeating-radial-gradient(circle at 80% 110%, transparent 0 3px, rgba(255, 236, 214, .8) 3.5px 4.5px, transparent 5px 7px); }
+.pf-cover-chip[data-pattern="stripes"]::before { background-image: repeating-linear-gradient(-45deg, rgba(255, 236, 214, .8) 0 1px, transparent 1px 4px); }

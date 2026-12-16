@@ -272,6 +272,16 @@ const COVERS: Record<string, Cover> = {
   "#ECEAFD": { top: "#4C1D95", bottom: "#1E0B3D", glow: "rgba(196, 92, 255, .5)" },
 };
 const coverOf = (banner: Look["banner"]): Cover => (banner.mode === "color" && banner.color && COVERS[banner.color.toUpperCase()]) || COVER_DEFAULT;
+/** Pictures drawn on the cover strip; the owner picks one in แต่งโปรไฟล์ (kept on this device). */
+type CoverPattern = "stars" | "grid" | "rings" | "stripes" | "plain";
+const COVER_PATTERNS: Array<{ id: CoverPattern; label: string }> = [
+  { id: "stars", label: "ดาว" },
+  { id: "grid", label: "ตาราง" },
+  { id: "rings", label: "วงคลื่น" },
+  { id: "stripes", label: "เส้นเฉียง" },
+  { id: "plain", label: "เรียบ" },
+];
+const COVER_PATTERN_KEY = "hh-profile-cover-pattern";
 const ROLE_TAGS: Record<string, string> = { developer: "สายเขียนโค้ด", programmer: "สายเขียนโค้ด", designer: "สายออกแบบ", artist: "สายวาด", "game designer": "สายออกแบบเกม" };
 
 function lookOf(custom?: ProfileCustomization): Look {
@@ -1082,13 +1092,15 @@ function ContourBackdrop() {
 }
 
 /** "แต่งโปรไฟล์": badge colour + backdrop, previewed live, saved together. */
-function LookPicker({ value, onPreview, onSave }: { value: Look; onPreview: (look: Look | null) => void; onSave: (look: Look) => Promise<boolean> }) {
+function LookPicker({ value, onPreview, onSave, pattern, onPatternPreview, onPatternSave }: { value: Look; onPreview: (look: Look | null) => void; onSave: (look: Look) => Promise<boolean>; pattern: CoverPattern; onPatternPreview: (pattern: CoverPattern | null) => void; onPatternSave: (pattern: CoverPattern) => void }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
+  const [patternDraft, setPatternDraft] = useState(pattern);
+  const pickPattern = (next: CoverPattern) => { setPatternDraft(next); onPatternPreview(next); };
   const [saving, setSaving] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const pick = (next: Look) => { setDraft(next); onPreview(next); };
-  const close = useCallback(() => { setOpen(false); onPreview(null); }, [onPreview]);
+  const close = useCallback(() => { setOpen(false); onPreview(null); onPatternPreview(null); }, [onPreview, onPatternPreview]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: MouseEvent) => { if (!boxRef.current?.contains(event.target as Node)) close(); };
@@ -1100,7 +1112,7 @@ function LookPicker({ value, onPreview, onSave }: { value: Look; onPreview: (loo
   const sameBackdrop = (banner: Look["banner"]) => banner.mode === draft.banner.mode && (banner.mode !== "color" || banner.color === draft.banner.color);
   return (
     <div className="pf-look" ref={boxRef}>
-      <button type="button" className="pf-pill pf-pill--line" aria-expanded={open} onClick={() => { if (open) close(); else { setDraft(value); setOpen(true); } }}><Paintbrush size={15} aria-hidden="true" />แต่งโปรไฟล์</button>
+      <button type="button" className="pf-pill pf-pill--line" aria-expanded={open} onClick={() => { if (open) close(); else { setDraft(value); setPatternDraft(pattern); setOpen(true); } }}><Paintbrush size={15} aria-hidden="true" />แต่งโปรไฟล์</button>
       {open ? (
         <div className="pf-look-panel" role="dialog" aria-label="แต่งโปรไฟล์">
           <p className="pf-look-label">สีบัตร</p>
@@ -1117,10 +1129,18 @@ function LookPicker({ value, onPreview, onSave }: { value: Look; onPreview: (loo
               </button>
             ))}
           </div>
+          <p className="pf-look-label">ลายบนปก</p>
+          <div className="pf-look-row">
+            {COVER_PATTERNS.map((option) => (
+              <button type="button" key={option.id} className="pf-look-backdrop pf-look-pattern" aria-pressed={patternDraft === option.id} onClick={() => pickPattern(option.id)}>
+                <i className="pf-cover-chip" data-pattern={option.id} style={{ "--cover-top": coverOf(draft.banner).top, "--cover-bottom": coverOf(draft.banner).bottom } as React.CSSProperties} />{option.label}
+              </button>
+            ))}
+          </div>
           {value.banner.mode === "image" ? <p className="pf-look-note">ตอนนี้ใช้รูปเป็นพื้นหลังอยู่ ถ้าเลือกแบบอื่นรูปจะถูกแทน</p> : null}
           <div className="pf-look-actions">
             <button type="button" className="pf-text-button" onClick={close} disabled={saving}>ยกเลิก</button>
-            <button type="button" className="pf-pill pf-pill--ink" disabled={saving} onClick={async () => { setSaving(true); const ok = await onSave(draft); setSaving(false); if (ok) { setOpen(false); onPreview(null); } }}>{saving ? "กำลังบันทึก…" : "บันทึก"}</button>
+            <button type="button" className="pf-pill pf-pill--ink" disabled={saving} onClick={async () => { setSaving(true); const ok = await onSave(draft); setSaving(false); if (ok) { onPatternSave(patternDraft); setOpen(false); onPreview(null); onPatternPreview(null); } }}>{saving ? "กำลังบันทึก…" : "บันทึก"}</button>
           </div>
         </div>
       ) : null}
@@ -1506,7 +1526,7 @@ function WorksPanel({ games, onDetails, uploadSlot, readOnly = false }: { games:
           {games.map((game, gameIndex) => (
             <li key={game.id} style={{ "--tilt": `${TILTS[gameIndex % TILTS.length] / 2}deg` } as React.CSSProperties}>
               <button type="button" onClick={() => onDetails(game.id)}>
-                <span className="pf-work-cover">{game.posterSrc || game.iconSrc ? <img src={game.posterSrc || game.iconSrc} alt="" /> : null}<i className="pf-tape" aria-hidden="true" /></span>
+                <span className="pf-work-cover">{game.posterSrc || game.iconSrc ? <img loading="lazy" decoding="async" src={game.posterSrc || game.iconSrc} alt="" /> : null}<i className="pf-tape" aria-hidden="true" /></span>
                 <strong>{game.title}</strong>
                 <small>{[game.event, game.role].filter(Boolean).join(" | ")}</small>
               </button>
@@ -1598,7 +1618,7 @@ function SkillsSection({ scores, roles, nowBuilding, tools = [] }: { scores?: Ag
           <ul>
             {tools.map((tool) => (
               <li key={tool.name}>
-                <span className="pf-tool-mark" style={{ "--tool": tool.color } as React.CSSProperties} aria-hidden="true"><img src={"/profile/tools/" + tool.logo + ".svg"} alt="" /></span>
+                <span className="pf-tool-mark" style={{ "--tool": tool.color } as React.CSSProperties} aria-hidden="true"><img loading="lazy" decoding="async" src={"/profile/tools/" + tool.logo + ".svg"} alt="" /></span>
                 <span className="pf-tool-text"><b>{tool.name}</b><small>{tool.kind}</small></span>
                 <em>{tool.works ? `ใช้ใน ${tool.works} ผลงาน` : "กำลังใช้อยู่"}</em>
               </li>
@@ -1895,6 +1915,8 @@ function AuroraLine() {
       const [x0, y0] = points[low], [x1, y1] = points[high];
       return y0 + (y1 - y0) * ((x - x0) / (x1 - x0 || 1));
     };
+    // fade each ray into a see-through copy of its own colour: fading into see-through black left a grey band under the light
+    const clear = (color: string) => color.replace(/[\d.]+\)$/, "0)");
     const rays = (context: CanvasRenderingContext2D, width: number, lineHeight: number, canvasHeight: number, seed: number, colors: [string, string, string], reach: number, strength: number) => {
       const points = curve(width, lineHeight, .065);
       const layer = document.createElement("canvas");
@@ -1913,11 +1935,11 @@ function AuroraLine() {
         if (alpha < .02) continue;
         const length = reach * (.45 + .4 * (.5 + .5 * Math.sin(u * 5.2 + seed * 1.7)) + .25 * streak);
         const shade = ink.createLinearGradient(0, base + 3, 0, base - length);
-        shade.addColorStop(0, "rgba(0,0,0,0)");
+        shade.addColorStop(0, clear(colors[0]));
         shade.addColorStop(.18, colors[0]);
         shade.addColorStop(.4, colors[1]);
         shade.addColorStop(.8, colors[2]);
-        shade.addColorStop(1, "rgba(0,0,0,0)");
+        shade.addColorStop(1, clear(colors[2]));
         ink.globalAlpha = alpha;
         ink.fillStyle = shade;
         ink.fillRect(x, base - length, 2, length + 3);
@@ -2063,7 +2085,7 @@ function InvitesPage({ rows }: { rows: EnrollmentRow[] }) {
           const friends = c?.friends ?? [];
           return (
             <article className="pf-invite-card" key={card.key} data-empty={c ? undefined : "true"} style={{ "--c": idx } as React.CSSProperties}>
-              <span className="pf-course-logo">{card.image ? <img src={card.image} alt="" /> : <GraduationCap size={26} />}</span>
+              <span className="pf-course-logo">{card.image ? <img loading="lazy" decoding="async" src={card.image} alt="" /> : <GraduationCap size={26} />}</span>
               <div className="pf-invite-body">
                 <h3>{card.name}</h3>
                 <p>{c ? `ชวนสำเร็จ ${c.confirmed} คน${c.pending ? ` และรอยืนยัน ${c.pending} คน` : ""}` : "ยังไม่มีเพื่อนใช้โค้ดในคอร์สนี้"}</p>
@@ -2382,6 +2404,18 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
   const [look, setLook] = useState<Look>(() => lookOf(member.profileCustomization));
   const [lookPreview, setLookPreview] = useState<Look | null>(null);
   const shownLook = lookPreview ?? look;
+  const [coverPattern, setCoverPattern] = useState<CoverPattern>("stars");
+  const [patternPreview, setPatternPreview] = useState<CoverPattern | null>(null);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(COVER_PATTERN_KEY);
+      if (COVER_PATTERNS.some((option) => option.id === saved)) setCoverPattern(saved as CoverPattern);
+    } catch { /* storage blocked: keep the default */ }
+  }, []);
+  const saveCoverPattern = (next: CoverPattern) => {
+    setCoverPattern(next);
+    try { window.localStorage.setItem(COVER_PATTERN_KEY, next); } catch { /* storage blocked */ }
+  };
   const saveLook = async (next: Look) => {
     try {
       const response = await fetch("/api/profile/me", {
@@ -2451,7 +2485,7 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
         <section className="pf-hero">
           <div className="pf-hero-inner">
             {/* the cover strip the badge hangs from; its colours follow the chosen background */}
-            <div className="pf-cover" aria-hidden="true" style={{ "--cover-top": coverOf(backdrop).top, "--cover-bottom": coverOf(backdrop).bottom, "--cover-glow": coverOf(backdrop).glow } as React.CSSProperties} />
+            <div className="pf-cover" aria-hidden="true" data-pattern={patternPreview ?? coverPattern} style={{ "--cover-top": coverOf(backdrop).top, "--cover-bottom": coverOf(backdrop).bottom, "--cover-glow": coverOf(backdrop).glow } as React.CSSProperties} />
             <div className="pf-hero-badge">
               <LanyardBadge nick={nick || name} name={name} avatar={avatar} tag={badgeTag} footer={[grade, member.slug ? `@${member.slug}` : ""].filter(Boolean).join(" | ")} tone={shownLook.tone} />
             </div>
@@ -2463,7 +2497,7 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
                   {!readOnly && certificateCount ? <div><dt>เกียรติบัตร</dt><dd>{certificateCount} <small>ใบ</small></dd></div> : null}
                 </dl>
                 {roleTags.length ? <ul className="pf-tags" aria-label="บทบาทในผลงาน">{roleTags.slice(0, 4).map((role) => <li key={role}>{role}</li>)}</ul> : null}
-                {readOnly ? null : <LookPicker value={look} onPreview={setLookPreview} onSave={saveLook} />}
+                {readOnly ? null : <LookPicker value={look} onPreview={setLookPreview} onSave={saveLook} pattern={coverPattern} onPatternPreview={setPatternPreview} onPatternSave={saveCoverPattern} />}
               </IdentityRow>
             </div>
             <WorkShowcase games={games} onDetails={openProject} uploadSlot={upload} readOnly={readOnly} />
