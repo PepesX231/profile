@@ -2137,3 +2137,6 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 /* the top menu is solid, so the badge strap no longer shows through it as a grey band */
 .pf-root .navbar, .pf-root[data-backdrop] .navbar.navbar--unified, .pf-root[data-backdrop="image"] .navbar.navbar--unified { background: #FFF8F0 !important; }
 .pf-root[data-backdrop="plain"] .navbar.navbar--unified, .pf-root[data-backdrop="image"] .navbar.navbar--unified { background: #FAFAF8 !important; }
+
+/* ⋯ button stays light on every dark cover (it was ink on all covers, so it vanished on dark ones) */
+.pf-hero-inner:has(> .pf-cover:not([data-cover="plain"])) .pf-identity-actions > .pf-menu > button { color: #FFF4E8; }
