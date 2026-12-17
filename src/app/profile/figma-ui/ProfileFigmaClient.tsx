@@ -1742,6 +1742,7 @@ function IdentityRow({
       <div className="pf-identity-main">
         <span className="pf-avatar">{avatar ? <img src={avatar} alt={name} /> : <UserRound size={28} />}</span>
         <div className="pf-identity-text">
+          <h1 className="pf-sr">{nick && nick !== name ? `${nick} (${name})` : name}</h1>
           <div className="pf-identity-line" hidden>
             {nick && nick !== name ? <strong>{name}</strong> : null}
             {grade ? <><i aria-hidden="true">|</i><strong>{grade}</strong></> : null}
@@ -2407,20 +2408,16 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
           <div className="pf-hero-inner">
             {/* the cover strip the badge hangs from; its colours follow the chosen background */}
             <div className="pf-cover" aria-hidden="true" data-cover={coverPreview ?? cover} />
-            <div className="pf-intro" data-hamster-shy>
-              <h1>{nick || name}</h1>
-              {(nick && nick !== name) || grade ? <p className="pf-intro-who">{[nick && nick !== name ? name : "", grade].filter(Boolean).join(" · ")}</p> : null}
-              <p className="pf-intro-facts">
-                {games.length ? <span>ทำผลงาน <b>{games.length}</b> ชิ้น</span> : <span>ยังไม่มีผลงาน</span>}
-                {(readOnly || !coursesLoading) && rows.length ? <span>{readOnly ? "เข้าร่วม" : "เรียน"} <b>{rows.length}</b> คอร์ส</span> : null}
-                {!readOnly && certificateCount ? <span>ได้เกียรติบัตร <b>{certificateCount}</b> ใบ</span> : null}
-              </p>
-            </div>
             <div className="pf-hero-badge">
               <LanyardBadge nick={nick || name} name={name} avatar={avatar} tag={badgeTag} footer={[grade, member.slug ? `@${member.slug}` : ""].filter(Boolean).join(" | ")} tone={shownLook.tone} />
             </div>
             <div className="pf-hero-info" data-hamster-shy>
               <IdentityRow nick={nick} avatar={avatar} name={name} grade={grade} handle={member.slug} invited={member.invitedCount} refCode={member.referralCode} onInvites={() => setView({ name: "invites" })} link={link} onSaveLink={saveLink} onAccount={() => setView({ name: "account" })} onLogout={() => void signOut()} publicProfileUrl={publicProfileUrl} readOnly={readOnly} onStyle={readOnly ? undefined : () => setStyling(true)} stylePanel={readOnly ? null : <LookPicker open={styling} onClose={closeStyling} value={look} onPreview={setLookPreview} onSave={saveLook} cover={cover} onCoverPreview={setCoverPreview} onCoverSave={saveCover} />}>
+                <dl className="pf-stats">
+                  <div><dt>ผลงาน</dt><dd>{games.length} <small>ชิ้น</small></dd></div>
+                  {readOnly || !coursesLoading ? <div><dt>{readOnly ? "คอร์สที่เข้าร่วม" : "คอร์สที่เรียน"}</dt><dd>{rows.length} <small>คอร์ส</small></dd></div> : null}
+                  {!readOnly && certificateCount ? <div><dt>เกียรติบัตร</dt><dd>{certificateCount} <small>ใบ</small></dd></div> : null}
+                </dl>
                 {roleTags.length ? <ul className="pf-tags" aria-label="บทบาทในผลงาน">{roleTags.slice(0, 4).map((role) => <li key={role}>{role}</li>)}</ul> : null}
               </IdentityRow>
             </div>
