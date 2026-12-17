@@ -2140,3 +2140,22 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 
 /* ⋯ button stays light on every dark cover (it was ink on all covers, so it vanished on dark ones) */
 .pf-hero-inner:has(> .pf-cover:not([data-cover="plain"])) .pf-identity-actions > .pf-menu > button { color: #FFF4E8; }
+
+/* phones use the tablet layout too: badge on the left hanging from the cover, numbers and tags on the right,
+   invite full width under them. The numbers stack in one column to fit the narrow side. */
+@media (max-width: 560px) {
+  .pf-hero-inner {
+    column-gap: 14px;
+    grid-template-areas: "badge ." "badge stats" "badge tags" "badge ." "invite invite" "show show";
+    grid-template-columns: 132px minmax(0, 1fr);
+    grid-template-rows: var(--cover-h) auto auto minmax(0, 1fr) auto auto;
+  }
+  .pf-hero-badge { height: 236px; }
+  .pf-hero-badge .pf-lanyard { left: 50%; transform: scale(.5); }
+  .pf-hero-info .pf-stats { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); margin-top: 14px; padding: 12px 14px; width: 100%; }
+  .pf-hero-info .pf-stats > div { align-items: baseline; display: flex; gap: 8px; justify-content: space-between; }
+  .pf-hero-info .pf-stats dt { font-size: 12px; }
+  .pf-hero-info .pf-stats dd { font-size: 20px; white-space: nowrap; }
+  .pf-hero-info .pf-tags { margin-top: 10px; }
+  .pf-hero-info .pf-invite-cta { margin-top: 16px; }
+}
