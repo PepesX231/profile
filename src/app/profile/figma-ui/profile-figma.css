@@ -2140,3 +2140,64 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 
 /* ⋯ button stays light on every dark cover (it was ink on all covers, so it vanished on dark ones) */
 .pf-hero-inner:has(> .pf-cover:not([data-cover="plain"])) .pf-identity-actions > .pf-menu > button { color: #FFF4E8; }
+
+/* ══════════ round 14: the work comes first ══════════
+   Top: the student's name and one line of facts on the cover, then the featured work, big.
+   The badge, role tags, link and invite move beside the work (wide screens) or below it (tablets, phones).
+   The numbers box is gone: its numbers are in the facts line. */
+.pf-hero-inner { --intro: #FFF4E8; --intro-soft: rgba(255, 244, 232, .78); }
+.pf-hero-inner:has(> .pf-cover[data-cover="plain"]) { --intro: var(--pf-ink); --intro-soft: rgba(29, 23, 18, .66); }
+.pf-intro { align-self: end; grid-area: intro; padding: 0 64px 22px 0; position: relative; z-index: 1; }
+.pf-intro h1 { color: var(--intro); font-family: var(--pf-display); font-size: clamp(40px, 5vw, 64px); font-weight: 800; letter-spacing: -.01em; line-height: 1; margin: 0; overflow-wrap: anywhere; }
+.pf-intro-who { color: var(--intro-soft); font-size: 15px; font-weight: 600; margin: 8px 0 0; }
+.pf-intro-facts { color: var(--intro); display: flex; flex-wrap: wrap; font-size: 16px; gap: 4px 18px; margin: 10px 0 0; }
+.pf-intro-facts b { font-family: var(--pf-display); font-size: 1.25em; font-weight: 800; }
+.pf-hero-inner > .pf-cover { height: var(--cover-h); }
+.pf-hero-badge, .pf-hero-info .pf-tags, .pf-hero-info .pf-link-line, .pf-hero-info .pf-invite-cta { margin: 0; }
+
+@media (min-width: 1101px) {
+  .pf-hero-inner {
+    --cover-h: 200px;
+    column-gap: clamp(24px, 3vw, 44px);
+    grid-template-areas: "intro intro" "show badge" "show tags" "show link" "show invite" "show .";
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: var(--cover-h) auto auto auto auto minmax(0, 1fr);
+  }
+  .pf-hero-badge { height: 400px; }
+  .pf-hero-badge .pf-lanyard { left: 50%; transform: scale(.8); }
+  .pf-hero-inner > .pf-showcase { height: 480px; margin-top: 28px; }
+  .pf-hero-info .pf-tags { margin-top: 8px; }
+  .pf-hero-info .pf-link-line { margin-top: 10px; }
+  .pf-hero-info .pf-invite-cta { margin-top: 12px; }
+}
+@media (max-width: 1100px) {
+  .pf-hero-inner {
+    --cover-h: 180px;
+    grid-template-areas: "intro intro" "show show" "badge tags" "badge link" "badge invite" "badge .";
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-rows: var(--cover-h) auto auto auto auto minmax(0, 1fr);
+  }
+  .pf-hero-inner > .pf-showcase { margin: 24px 0 8px; }
+  .pf-hero-badge { height: 320px; }
+  .pf-hero-badge .pf-lanyard { left: 50%; transform: scale(.68); }
+  .pf-hero-info .pf-tags { align-self: end; margin-top: 40px; }
+  .pf-hero-info .pf-link-line { margin-top: 10px; }
+  .pf-hero-info .pf-invite-cta { margin-top: 12px; }
+}
+@media (max-width: 560px) {
+  .pf-hero-inner {
+    --cover-h: 168px;
+    grid-template-areas: "intro" "show" "badge" "tags" "link" "invite";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--cover-h) auto auto auto auto auto;
+  }
+  .pf-intro { padding: 0 48px 18px 0; }
+  .pf-intro h1 { font-size: 40px; }
+  .pf-intro-facts { font-size: 14px; gap: 2px 14px; }
+  .pf-hero-badge { height: 290px; }
+  .pf-hero-badge .pf-lanyard { left: 50%; transform: scale(.6); }
+  .pf-hero-info .pf-tags { margin-top: 4px; }
+}
+/* the strap starts in the gap under the work, not on top of it; phones get a taller cover for the 3 lines */
+@media (max-width: 1100px) { .pf-hero-badge { margin-top: 40px; } .pf-hero-info .pf-tags { margin-top: 80px; } }
+@media (max-width: 560px) { .pf-hero-inner { --cover-h: 200px; } .pf-hero-info .pf-tags { margin-top: 4px; } }
