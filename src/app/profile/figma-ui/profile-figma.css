@@ -2658,3 +2658,5 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
     linear-gradient(112deg, transparent 18%, rgba(255, 255, 255, .26) 19.5%, rgba(255, 255, 255, .08) 30%, transparent 31%, transparent 36%, rgba(255, 255, 255, .12) 37%, transparent 41%),
     linear-gradient(170deg, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, .06) 30%, transparent 48%);
 }
+/* round 32: the owner removed the Project Showcase button (top bar and phone menu) and the n/N counter on the featured work */
+.pf-root .navbar .nav-showcase-btn, .pf-root .navbar .mobile-menu-showcase, .pf-root .pf-bw-count { display: none !important; }
