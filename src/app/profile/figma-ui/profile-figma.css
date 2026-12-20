@@ -2466,3 +2466,55 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   .pf-course-actions .pf-pill { font-size: 13px; min-height: 36px; padding: 6px 14px; }
   .pf-course-actions small { font-size: 12.5px; }
 }
+.pf-m-name { display: none; }
+/* ══════════ round 25: phones follow Fastwork's mobile profile ══════════
+   The featured work fills the top edge to edge; a white sheet with rounded top corners slides up over it;
+   a round photo sits on the sheet's edge, then the name, role tags, the numbers in one row, and the invite button.
+   The hanging badge and the cover strip are for bigger screens. */
+@media (max-width: 560px) {
+  .pf-root .pf-hero-inner {
+    column-gap: 12px; grid-template-areas: "show show" "avatar menu" "name name" "tags tags" "stats stats" "invite invite" "link link";
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; padding: 0 0 8px; row-gap: 0;
+  }
+  .pf-root .pf-hero-inner > .pf-cover, .pf-root .pf-hero-badge { display: none; }
+  /* the work across the top */
+  .pf-root .pf-hero-inner > .pf-showcase.pf-bigwork { gap: 0; grid-area: show; margin: 0; padding: 0; }
+  .pf-root .pf-bw-frame { aspect-ratio: 16 / 11; border: 0; box-shadow: none; }
+  .pf-root .pf-bw-frame::after { background: #fff; border-radius: 22px 22px 0 0 !important; bottom: 0; content: ""; height: 22px; left: 0; pointer-events: none; position: absolute; right: 0; z-index: 5; }
+  .pf-root .pf-bw-cap { bottom: 22px; padding: 36px 16px 10px 124px; }
+  .pf-root .pf-bw-count { right: 12px; top: 12px; }
+  .pf-root .pf-bw-dots { display: none; }
+  /* the sheet: white from here down to the tabs */
+  .pf-root .pf-hero { background: #fff; }
+  .pf-root .pf-hero-info .pf-avatar {
+    align-items: center; align-self: start; background: var(--pf-peach); border: 4px solid #fff; border-radius: 50% !important; box-shadow: 0 6px 16px -8px rgba(29, 23, 18, .5); color: var(--pf-orange-ink);
+    display: flex; grid-area: avatar; height: 92px; justify-content: center; margin: -58px 0 0 16px; overflow: hidden; position: relative; width: 92px; z-index: 6;
+  }
+  .pf-root .pf-hero-info .pf-avatar img { border-radius: 50% !important; }
+  .pf-root .pf-hero-info .pf-stats::before, .pf-root .pf-hero-info .pf-stats::after { display: none; }
+  .pf-root .pf-hero-info .pf-identity-actions { align-self: start; grid-area: menu; justify-self: end; margin: 6px 12px 0 0; position: relative; right: auto; top: auto; z-index: 6; }
+  .pf-root .pf-hero-info .pf-identity-actions > .pf-menu > button { background: transparent; border: 0; box-shadow: none; color: var(--pf-ink); height: 40px; width: 40px; }
+  .pf-root .pf-m-name { display: grid; gap: 4px; grid-area: name; margin: 12px 16px 0; }
+  .pf-root .pf-m-name strong { color: var(--pf-ink); font: 800 26px/1.15 var(--pf-display); overflow-wrap: anywhere; }
+  .pf-root .pf-m-name span { color: #8A8178; font-size: 15px; }
+  .pf-root .pf-m-name span:empty { display: none; }
+  .pf-root .pf-hero-info .pf-tags { grid-area: tags; margin: 12px 16px 0; padding: 0; }
+  /* the numbers: one row, split by thin lines, no dark box */
+  .pf-root .pf-hero-info .pf-stats {
+    background: transparent; border: 0; box-shadow: none; color: var(--pf-ink); display: grid; gap: 0; grid-area: stats; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; grid-template-columns: none;
+    margin: 18px 16px 0; padding: 14px 0; width: auto; border-top: 1px solid rgba(29, 23, 18, .08); border-bottom: 1px solid rgba(29, 23, 18, .08);
+  }
+  .pf-root .pf-hero-info .pf-stats > div { align-items: center; display: flex; flex-direction: column-reverse; gap: 2px; justify-content: center; text-align: center; }
+  .pf-root .pf-hero-info .pf-stats > div + div { border-left: 1px solid rgba(29, 23, 18, .1); }
+  .pf-root .pf-hero-info .pf-stats dt { color: #8A8178; font-size: 13px; font-weight: 500; letter-spacing: 0; margin: 0; text-transform: none; }
+  .pf-root .pf-hero-info .pf-stats dd { color: var(--pf-ink); font-size: 22px; font-weight: 800; margin: 0; }
+  .pf-root .pf-hero-info .pf-stats dd small { color: #8A8178; font-size: 12px; font-weight: 500; }
+  .pf-root .pf-hero-info .pf-invite-cta { grid-area: invite; margin: 16px 16px 0; width: auto; }
+  .pf-root .pf-hero-info .pf-link-line { grid-area: link; margin: 10px 16px 0; }
+  /* courses: one sideways-scrolling row of cards, picture on top (like the services row) */
+  .pf-course-list { display: flex; gap: 12px; margin: 0 -16px; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 16px 18px; scroll-padding-left: 16px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .pf-course-list::-webkit-scrollbar { display: none; }
+  .pf-course-list > li { align-content: start; flex: 0 0 76%; grid-template-columns: minmax(0, 1fr); scroll-snap-align: start; }
+  .pf-course-pic { aspect-ratio: 16 / 10; grid-row: auto; width: 100%; }
+  .pf-course-actions { grid-column: 1; }
+}

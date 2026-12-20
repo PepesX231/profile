@@ -1715,6 +1715,8 @@ function IdentityRow({
         <span className="pf-avatar">{avatar ? <img src={avatar} alt={name} /> : <UserRound size={28} />}</span>
         <div className="pf-identity-text">
           <h1 className="pf-sr">{nick && nick !== name ? `${nick} (${name})` : name}</h1>
+          {/* phones only: the name under the round photo, like a portfolio profile (the h1 above stays for screen readers) */}
+          <div className="pf-m-name" aria-hidden="true"><strong>{nick || name}</strong><span>{[nick && nick !== name ? name : "", handle ? `@${handle}` : "", grade].filter(Boolean).join(" · ")}</span></div>
           <div className="pf-identity-line" hidden>
             {nick && nick !== name ? <strong>{name}</strong> : null}
             {grade ? <><i aria-hidden="true">|</i><strong>{grade}</strong></> : null}
