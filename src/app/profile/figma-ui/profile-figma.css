@@ -2229,7 +2229,7 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 @property --pf-nav-cm { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @keyframes pfNavComet { to { --pf-nav-cm: 360deg; } }
 .pf-root .navbar.navbar--unified, .pf-root[data-backdrop] .navbar.navbar--unified, .pf-root[data-backdrop="plain"] .navbar.navbar--unified, .pf-root[data-backdrop="image"] .navbar.navbar--unified {
-  background: rgba(255, 250, 243, .97) !important; border-bottom: 1px solid rgba(29, 23, 18, .07); box-shadow: 0 10px 30px -22px rgba(60, 35, 10, .45);
+  background: #FFFAF3 !important; border-bottom: 1px solid rgba(29, 23, 18, .07); box-shadow: 0 10px 30px -22px rgba(60, 35, 10, .45);
 }
 .pf-root .navbar.navbar--unified .navbar-logo { gap: 9px; }
 .pf-root .navbar.navbar--unified .hamster-logo { border-radius: 50%; height: 34px; object-fit: cover; width: 34px; }
@@ -2578,4 +2578,11 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   .pf-root .pf-m-name strong { font-size: 26px; }
   .pf-root .pf-m-name span { font-size: 15px; }
   .pf-root .pf-hero-info .pf-tags { margin: 12px 16px 0; }
+}
+/* round 28: the badge strap started above the cover, under the menu bar, and showed through it as a pale band.
+   Cut everything in the hero off at its top edge (it may still overflow sideways and downward), and make the bar solid. */
+.pf-root .pf-hero { clip-path: inset(0 -100vw -100vh -100vw); }
+@media (max-width: 560px) {
+  /* on the white sheet the ⋮ button stays a plain icon whatever cover is picked */
+  .pf-root .pf-hero-inner .pf-hero-info .pf-identity-actions > .pf-menu > button { background: transparent; border: 0; color: var(--pf-ink); }
 }
