@@ -2564,3 +2564,18 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   /* the strap comes out from under the picture instead of drawing over its caption */
   .pf-root .pf-hero-inner > .pf-showcase.pf-bigwork { position: relative; z-index: 4; }
 }
+/* round 27: phones go back to the round photo instead of the hanging badge (sheet stays square, no lines) */
+@media (max-width: 560px) {
+  .pf-root .pf-hero-inner {
+    grid-template-areas: "show show" "avatar menu" "name name" "tags tags" "stats stats" "invite invite" "link link";
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto;
+  }
+  .pf-root .pf-hero-badge { display: none; }
+  .pf-root .pf-hero-info .pf-avatar { display: flex; }
+  .pf-root .pf-bw-cap { padding-left: 124px; }
+  .pf-root .pf-hero-info .pf-identity-actions { grid-area: menu; margin: 6px 12px 0 0; }
+  .pf-root .pf-m-name { margin: 12px 16px 0; }
+  .pf-root .pf-m-name strong { font-size: 26px; }
+  .pf-root .pf-m-name span { font-size: 15px; }
+  .pf-root .pf-hero-info .pf-tags { margin: 12px 16px 0; }
+}
