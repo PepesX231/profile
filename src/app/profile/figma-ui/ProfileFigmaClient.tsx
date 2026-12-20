@@ -1582,12 +1582,14 @@ function SkillsSection({ scores, roles, nowBuilding, tools = [] }: { scores?: Ag
       <div className="pf-section-head">
         <h2 id="pf-skills-title" className="pf-section-title">เก่งอะไร {bars.length ? <small>คะแนนจากโค้ช</small> : null}</h2>
       </div>
+      {/* the answer first: the one thing this student is best at, in a sentence a parent reads in a second */}
+      {bars.length ? <p className="pf-skill-sum">เด่นที่สุดเรื่อง <b>{bars[0].label}</b> โค้ชให้ระดับ <b>{scoreLevel(bars[0].value / scale)}</b></p> : null}
       {tools.length ? (
         <div className="pf-tools">
           <h3>เครื่องมือที่ใช้</h3>
           <ul>
             {tools.map((tool) => (
-              <li key={tool.name}>
+              <li key={tool.name} title={`${tool.kind} · ${tool.works ? `ใช้ใน ${tool.works} ผลงาน` : "กำลังใช้อยู่"}`}>
                 <span className="pf-tool-mark" style={{ "--tool": tool.color } as React.CSSProperties} aria-hidden="true"><img loading="lazy" decoding="async" src={"/profile/tools/" + tool.logo + ".svg"} alt="" /></span>
                 <span className="pf-tool-text"><b>{tool.name}</b><small>{tool.kind}</small></span>
                 <em>{tool.works ? `ใช้ใน ${tool.works} ผลงาน` : "กำลังใช้อยู่"}</em>
@@ -1605,12 +1607,10 @@ function SkillsSection({ scores, roles, nowBuilding, tools = [] }: { scores?: Ag
               const shown = Math.round(bar.value * 10) / 10;
               const level = scoreLevel(bar.value / scale);
               return (
-                <li key={bar.label} className={index === 0 ? "is-top" : undefined} aria-label={`${bar.label}: ${level}, โค้ชให้ ${shown} จาก ${scale}`}>
+                <li key={bar.label} className={index === 0 ? "is-top" : undefined} aria-label={`${bar.label}: ${level}, โค้ชให้ ${shown} จาก ${scale}`} title={SCORE_MEANING[bar.label] || undefined}>
                   <span className="pf-score-skill" aria-hidden="true">{bar.label}</span>
                   <b className="pf-score-level" aria-hidden="true">{level}</b>
-                  {SCORE_MEANING[bar.label] ? <p className="pf-score-meaning" aria-hidden="true">{SCORE_MEANING[bar.label]}</p> : null}
                   <i aria-hidden="true">{Array.from({ length: 10 }, (_, pip) => <em key={pip} className={pip < filled ? "on" : undefined} />)}</i>
-                  <small className="pf-score-number" aria-hidden="true">โค้ชให้ {shown} จาก {scale}</small>
                 </li>
               );
             })}
@@ -1627,12 +1627,14 @@ function ReviewsSection({ reports }: { reports: NonNullable<AggregateMember["rep
   const notes = reports
     .filter((item) => item.report?.trim())
     .sort((a, b) => String(b.evaluatedAt || "").localeCompare(String(a.evaluatedAt || "")));
+  const [allNotes, setAllNotes] = useState(false);
   if (!notes.length) return null;
+  const shownNotes = allNotes ? notes : notes.slice(0, 1);
   return (
     <section id="pf-reviews" className="pf-section" aria-labelledby="pf-reviews-title">
       <h2 id="pf-reviews-title" className="pf-section-title">รีวิว</h2>
       <ul className="pf-reviews">
-        {notes.map((item, noteIndex) => (
+        {shownNotes.map((item, noteIndex) => (
           <li key={item.id} style={{ "--tilt": `${noteIndex % 2 ? 0.8 : -0.8}deg` } as React.CSSProperties}>
             <p className="pf-review-from">รีวิวจากโค้ช {item.eventName}</p>
             <p className="pf-review-text">{item.report}</p>
@@ -1640,6 +1642,7 @@ function ReviewsSection({ reports }: { reports: NonNullable<AggregateMember["rep
           </li>
         ))}
       </ul>
+      {notes.length > 1 ? <button type="button" className="pf-reviews-more" aria-expanded={allNotes} onClick={() => setAllNotes((value) => !value)}>{allNotes ? "ย่อรีวิว" : `อ่านรีวิวอีก ${notes.length - 1} ใบ`}</button> : null}
     </section>
   );
 }

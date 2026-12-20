@@ -2660,3 +2660,49 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 }
 /* round 32: the owner removed the Project Showcase button (top bar and phone menu) and the n/N counter on the featured work */
 .pf-root .navbar .nav-showcase-btn, .pf-root .navbar .mobile-menu-showcase, .pf-root .pf-bw-count { display: none !important; }
+/* ══════════ round 33: the About tab reads at a glance, on every screen ══════════
+   1) one sentence on top: what this student is best at;  2) tools as small logo chips;
+   3) each skill is one short row: name, bar, level (the long explanation is a tooltip);  4) the newest review only, more behind a button. */
+.pf-root .pf-skill-sum {
+  background: var(--pf-orange); color: #fff; display: inline-block; font-size: 17px; font-weight: 500; line-height: 1.5; margin: 4px 0 22px; padding: 12px 18px;
+}
+.pf-root .pf-skill-sum b { font-weight: 800; }
+.pf-root .pf-tools { margin: 0 0 18px; max-width: 760px; }
+.pf-root .pf-tools h3 { font-size: 13px; margin: 0 0 8px; }
+.pf-root .pf-tools ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-root .pf-tools li { gap: 8px; min-height: 0; padding: 6px 12px 6px 6px; }
+.pf-root .pf-tools li .pf-tool-mark { height: 28px; width: 28px; }
+.pf-root .pf-tools li .pf-tool-text b { font-size: 14px; }
+.pf-root .pf-tools li .pf-tool-text small, .pf-root .pf-tools li em { display: none; }
+.pf-root .pf-scores { display: grid; gap: 6px; grid-template-columns: 1fr; margin: 0; max-width: 760px; }
+.pf-root .pf-scores li, .pf-root .pf-scores li.is-top {
+  align-items: center; column-gap: 16px; display: grid; grid-template-areas: "skill bar level"; grid-template-columns: 130px minmax(0, 1fr) 96px; min-height: 0; padding: 11px 16px;
+}
+.pf-root .pf-scores li.is-top { background: var(--ink-card, #1D1712); border-color: rgba(255, 122, 26, .7); color: var(--ink-text, #FFF4E8); }
+.pf-root .pf-scores li .pf-score-skill { font-size: 15px; font-weight: 700; grid-area: skill; margin: 0; }
+.pf-root .pf-scores li .pf-score-level { font-family: inherit; font-size: 15px; font-weight: 800; grid-area: level; line-height: 1.2; margin: 0; text-align: right; }
+.pf-root .pf-scores li.is-top .pf-score-level { color: #FFB27A; }
+.pf-root .pf-scores li > i { gap: 3px; grid-area: bar; margin: 0; }
+.pf-root .pf-scores li > i em { height: 8px; }
+.pf-root .pf-scores li.is-top > i em { background: rgba(255, 255, 255, .12); }
+.pf-root .pf-scores li.is-top > i em.on { background: var(--pf-orange); }
+.pf-root .pf-reviews { grid-template-columns: 1fr; max-width: 760px; }
+.pf-root .pf-reviews li { min-height: 0; padding: 18px 22px; transform: none; }
+.pf-root .pf-reviews .pf-review-text { -webkit-box-orient: vertical; -webkit-line-clamp: 3; display: -webkit-box; font-size: 16px; overflow: hidden; }
+.pf-root .pf-reviews-more {
+  background: transparent; border: 1px solid var(--pf-ink); color: var(--pf-ink); cursor: pointer; font: inherit; font-size: 14px; font-weight: 700; margin-top: 12px; min-height: 40px; padding: 8px 16px;
+}
+.pf-root .pf-reviews-more:hover { background: var(--pf-ink); color: #FFF8F0; }
+@media (max-width: 560px) {
+  .pf-root .pf-skill-sum { display: block; font-size: 15px; margin-bottom: 16px; padding: 10px 14px; }
+  .pf-root .pf-tools ul { display: flex; }
+  .pf-root .pf-scores li, .pf-root .pf-scores li.is-top { column-gap: 10px; grid-template-columns: 92px minmax(0, 1fr) auto; padding: 10px 12px; }
+  .pf-root .pf-scores li .pf-score-skill, .pf-root .pf-scores li .pf-score-level { font-size: 14px; }
+}
+/* wide screens: skills on the left, reviews on the right, so the tab is one screen tall */
+@media (min-width: 1101px) {
+  .pf-root .pf-tabpanel:has(> #pf-skills):has(> #pf-reviews) { align-items: start; column-gap: 56px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
+  .pf-root .pf-tabpanel:has(> #pf-skills):has(> #pf-reviews) > .pf-section { margin-top: 0; }
+  .pf-root .pf-tabpanel:has(> #pf-skills):has(> #pf-reviews) #pf-reviews { padding-top: 0; }
+}
+@media (min-width: 1101px) { .pf-root .pf-tabpanel:has(> #pf-skills):has(> #pf-reviews) #pf-reviews { padding-top: 26px; } }
