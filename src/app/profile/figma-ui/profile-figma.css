@@ -2383,3 +2383,19 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 }
 @media (min-width: 561px) and (max-width: 1100px) { .pf-bw-frame { aspect-ratio: 4 / 3; } }
 @media (max-width: 560px) { .pf-bw-frame { aspect-ratio: 1 / 1; } }
+/* round 22: wider on computers (it reaches the page's right edge); each screen gets its own shape.
+   Phones: the square was taller than the screen space and the bottom tab bar covered its title. */
+@media (min-width: 1101px) {
+  .pf-hero-inner { grid-template-columns: 236px minmax(300px, .55fr) minmax(0, 1.6fr); }
+  .pf-showcase.pf-bigwork { margin-right: calc(-1 * clamp(16px, 4vw, 48px) + 16px); padding-right: 12px; }
+  .pf-bw-frame { aspect-ratio: 16 / 11; }
+}
+@media (min-width: 561px) and (max-width: 1100px) { .pf-bw-frame { aspect-ratio: 16 / 10; } }
+@media (max-width: 560px) {
+  .pf-showcase.pf-bigwork { gap: 10px; padding-right: 6px; }
+  .pf-bw-frame { aspect-ratio: 4 / 3; box-shadow: 6px 6px 0 var(--blob, var(--pf-orange)); }
+  .pf-bw-cap { gap: 2px; padding: 32px 14px 12px; }
+  .pf-bw-cap b { font-size: 19px; }
+  .pf-bw-cap span { font-size: 12.5px; }
+  .pf-bw-count { font-size: 12px; padding: 4px 8px; right: 8px; top: 8px; }
+}
