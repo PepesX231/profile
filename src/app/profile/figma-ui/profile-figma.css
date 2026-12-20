@@ -2188,3 +2188,88 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 .pf-member-name { -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--pf-ink); display: -webkit-box; font-size: 12px; font-weight: 600; line-height: 1.3; overflow: hidden; overflow-wrap: anywhere; text-align: center; }
 /* no certificate yet: the same plain box as "no work yet" */
 .pf-certificate-none { margin: 0 auto; max-width: 760px; }
+
+/* ══════════ round 17: course ribbon spotlight ══════════
+   Pointing at a course (its picture or its name) puts a spotlight on it: the other pictures go dark and grey,
+   the chosen picture zooms in under a frame and a tint of its own colour with "ดูคอร์ส →",
+   and a line drops from its name into the picture. */
+.pf-ribbon-band button { cursor: pointer; position: relative; transition: filter .35s ease; }
+.pf-ribbon-band button::after {
+  background: linear-gradient(180deg, transparent 35%, color-mix(in srgb, var(--dot) 70%, transparent));
+  box-shadow: inset 0 0 0 4px var(--dot); content: ""; inset: 0; opacity: 0; position: absolute; transition: opacity .3s ease;
+}
+.pf-ribbon-band:has(.is-on) button:not(.is-on) { filter: grayscale(1) brightness(.62); }
+.pf-ribbon-band button.is-on img { transform: scale(1.14); }
+.pf-ribbon-band button.is-on::after { opacity: 1; }
+.pf-ribbon-cta {
+  align-items: center; background: #FFF8F0; box-shadow: 4px 4px 0 var(--pf-ink); color: var(--pf-ink); display: inline-flex; font-size: 14px; font-weight: 800; gap: 2px;
+  left: 50%; opacity: 0; padding: 8px 10px 8px 14px; pointer-events: none; position: absolute; top: 50%; transform: translate(-50%, -30%); transition: opacity .25s ease, transform .35s cubic-bezier(.2, 1.4, .3, 1); white-space: nowrap; z-index: 1;
+}
+.pf-ribbon-band button.is-on .pf-ribbon-cta { opacity: 1; transform: translate(-50%, -50%); }
+.pf-ribbon-label { cursor: pointer; }
+.pf-ribbon-label::before {
+  background: var(--dot); content: ""; height: 44px; left: 22px; position: absolute; top: -44px; transform: scaleY(0); transform-origin: 50% 0; transition: transform .3s cubic-bezier(.2, .8, .2, 1); width: 3px;
+}
+.pf-ribbon-label.is-up::before { bottom: -44px; top: auto; transform-origin: 50% 100%; }
+.pf-ribbon-label.is-end::before { left: auto; right: 22px; }
+.pf-ribbon-label:not(.is-up)::before { transform-origin: 50% 100%; }
+.pf-ribbon-label.is-up::before { transform-origin: 50% 0; }
+.pf-ribbon-label.is-on::before { transform: scaleY(1); }
+.pf-ribbon-label span { padding: 3px 6px; transition: background-color .25s ease, color .25s ease; }
+.pf-ribbon-label.is-on span { background: var(--dot); color: #fff; }
+.pf-ribbon-label.is-on b { box-shadow: 4px 4px 0 var(--pf-ink); transform: scale(1.12) rotate(-4deg); }
+.pf-ribbon-inner:has(.pf-ribbon-label.is-on) .pf-ribbon-label:not(.is-on) { opacity: .45; }
+.pf-ribbon-label { transition: opacity .3s ease; }
+@media (hover: none) { .pf-ribbon-cta { display: none; } }
+@media (prefers-reduced-motion: reduce) { .pf-ribbon-band img, .pf-ribbon-cta, .pf-ribbon-label::before { transition: none; } }
+
+/* ══════════ round 17: the site's top menu, profile page only ══════════
+   A dark ink bar with an orange edge: Hamster Hub's own colours. Links are small caps with a pixel square
+   that lights up orange on the current/pointed link; the Project Showcase button is orange with a hard shadow. */
+.pf-root .navbar.navbar--unified, .pf-root[data-backdrop] .navbar.navbar--unified, .pf-root[data-backdrop="plain"] .navbar.navbar--unified, .pf-root[data-backdrop="image"] .navbar.navbar--unified {
+  background: #16110D !important; border-bottom: 0; box-shadow: 0 1px 0 rgba(255, 244, 232, .06);
+}
+.pf-root .navbar.navbar--unified::after {
+  background: linear-gradient(90deg, transparent, var(--pf-orange) 18%, #FFB27A 50%, var(--pf-orange) 82%, transparent); bottom: 0; content: ""; height: 2px; left: 0; opacity: .85; pointer-events: none; position: absolute; right: 0;
+}
+.pf-root .navbar.navbar--unified .navbar-brand-lockup, .pf-root .navbar.navbar--unified .navbar-brand-lockup span { color: #FFF4E8; }
+.pf-root .navbar.navbar--unified .navbar-brand-lockup strong { color: var(--pf-orange); }
+.pf-root .navbar.navbar--unified .nav-center { background: transparent; gap: 4px; padding: 0; }
+.pf-root .navbar.navbar--unified .nav-link-item {
+  align-items: center; background: transparent; border-radius: 0; color: rgba(255, 244, 232, .62); display: inline-flex; font-size: 13px; font-weight: 700; gap: 8px;
+  letter-spacing: .12em; padding: 10px 14px; position: relative; text-transform: uppercase;
+}
+.pf-root .navbar.navbar--unified .nav-link-item::before {
+  background: rgba(255, 244, 232, .22); content: ""; flex: none; height: 6px; transition: background-color .2s ease, transform .2s ease; width: 6px;
+}
+.pf-root .navbar.navbar--unified .nav-link-item::after {
+  background: var(--pf-orange); bottom: 4px; content: ""; display: block; height: 2px; left: 14px; position: absolute; right: 14px; transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s cubic-bezier(.2, .8, .2, 1);
+}
+.pf-root .navbar.navbar--unified .nav-link-item:hover, .pf-root .navbar.navbar--unified .nav-link-item.nav-link-active { background: transparent; color: #FFF4E8; }
+.pf-root .navbar.navbar--unified .nav-link-item:hover::before, .pf-root .navbar.navbar--unified .nav-link-item.nav-link-active::before { background: var(--pf-orange); transform: rotate(45deg); }
+.pf-root .navbar.navbar--unified .nav-link-item:hover::after { transform: scaleX(1); }
+.pf-root .navbar.navbar--unified .nav-coin-balance { border: 1px solid rgba(255, 244, 232, .16); gap: 6px; padding: 4px 10px 4px 5px; }
+.pf-root .navbar.navbar--unified .nav-coin-icon { height: 24px; width: 24px; }
+.pf-root .navbar.navbar--unified .nav-coin-value { color: #FFF4E8; }
+.pf-root .navbar.navbar--unified .nav-profile-avatar-link { border: 2px solid #FFF4E8; border-radius: 0; box-shadow: 3px 3px 0 var(--pf-orange); height: 40px; width: 40px; flex-basis: 40px; }
+.pf-root .navbar.navbar--unified .nav-profile-avatar-image, .pf-root .navbar.navbar--unified .nav-profile-avatar-fallback { border-radius: 0; }
+.pf-root .navbar.navbar--unified .nav-showcase-btn {
+  background: var(--pf-orange); border: 2px solid var(--pf-orange); border-radius: 0; box-shadow: 4px 4px 0 #FFF4E8; color: var(--pf-ink); font-weight: 800; transition: box-shadow .15s ease, transform .15s ease;
+}
+.pf-root .navbar.navbar--unified .nav-showcase-btn:hover { background: #FF8F3D; border-color: #FF8F3D; box-shadow: 2px 2px 0 #FFF4E8; transform: translate(2px, 2px); }
+.pf-root .navbar.navbar--unified .nav-login-btn { border-color: #FFF4E8; border-radius: 0; color: #FFF4E8; }
+.pf-root .navbar.navbar--unified .nav-login-btn:hover { background: rgba(255, 244, 232, .1); border-color: #FFF4E8; }
+.pf-root .navbar.navbar--unified .hamburger-button { background: transparent; border: 1px solid rgba(255, 244, 232, .3); border-radius: 0; color: #FFF4E8; }
+.pf-root .navbar.navbar--unified .mobile-menu, .pf-root .mobile-menu { background: #16110D !important; }
+.pf-root .navbar.navbar--unified .mobile-menu-item { color: #FFF4E8; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.pf-root .navbar.navbar--unified .mobile-menu-item:hover { color: var(--pf-orange); }
+.pf-root .navbar.navbar--unified .mobile-menu-showcase { background: var(--pf-orange); border-color: var(--pf-orange); border-radius: 0; box-shadow: 4px 4px 0 #FFF4E8; color: var(--pf-ink); }
+@media (prefers-reduced-motion: reduce) { .pf-root .navbar.navbar--unified .nav-link-item::after, .pf-root .navbar.navbar--unified .nav-link-item::before { transition: none; } }
+/* narrower screens that still show the links: tighter links so the Project Showcase button fits */
+@media (max-width: 1100px) {
+  .pf-root .navbar.navbar--unified .nav-center { gap: 0; }
+  .pf-root .navbar.navbar--unified .nav-link-item { font-size: 12px; gap: 6px; letter-spacing: .04em; padding: 10px 8px; }
+  .pf-root .navbar.navbar--unified .nav-link-item::after { left: 8px; right: 8px; }
+  .pf-root .navbar.navbar--unified .nav-showcase-btn { font-size: 13px; min-width: 0; padding: 8px 12px; }
+}
+@media (max-width: 900px) { .pf-root .navbar.navbar--unified .nav-link-item::before { display: none; } }

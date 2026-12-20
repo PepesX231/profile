@@ -1906,9 +1906,10 @@ function CourseRibbon({ rows, hover, setHover, onOpen }: { rows: EnrollmentRow[]
       <div className="pf-ribbon-inner" style={{ "--n": rows.length } as React.CSSProperties}>
         <svg width="0" height="0" className="pf-ribbon-defs"><clipPath id="pf-ribbon-clip" clipPathUnits="objectBoundingBox"><path d={RIBBON_PATH} /></clipPath></svg>
         <div className="pf-ribbon-band">
-          {rows.map((row) => (
-            <button type="button" tabIndex={-1} key={row.id} className={hover === row.id ? "is-on" : undefined} onMouseEnter={() => setHover(row.id)} onMouseLeave={() => setHover("")} onClick={() => onOpen(row.id)}>
+          {rows.map((row, index) => (
+            <button type="button" tabIndex={-1} key={row.id} className={hover === row.id ? "is-on" : undefined} style={{ "--dot": RIBBON_DOTS[index % RIBBON_DOTS.length] } as React.CSSProperties} onMouseEnter={() => setHover(row.id)} onMouseLeave={() => setHover("")} onClick={() => onOpen(row.id)}>
               <img src={row.course?.image} alt="" loading="lazy" decoding="async" />
+              <span className="pf-ribbon-cta">ดูคอร์ส<ChevronRight size={16} strokeWidth={3} /></span>
             </button>
           ))}
         </div>
