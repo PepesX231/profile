@@ -2309,3 +2309,69 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 /* while one picture is wide the others are narrow, so their names would run into each other: show only their numbers */
 .pf-ribbon-label span { transition: background-color .25s ease, color .25s ease, opacity .25s ease; }
 .pf-ribbon-inner:has(.pf-ribbon-label.is-on) .pf-ribbon-label:not(.is-on) span { opacity: 0; }
+/* ══════════ round 20: featured work = one big picture (like a portfolio cover) ══════════
+   Ink frame, hard shadow in the work's own colour, title on a dark fade at the bottom, dots below.
+   Switching: an orange pixel strip wipes right-to-left in steps and uncovers the next work. */
+.pf-showcase.pf-bigwork { align-self: start; display: flex; flex-direction: column; gap: 16px; height: auto; padding: 0 10px 0 0; }
+.pf-bw-frame {
+  aspect-ratio: 16 / 11; background: var(--pf-ink); border: 2px solid var(--pf-ink); box-shadow: 10px 10px 0 var(--blob, var(--pf-orange));
+  overflow: hidden; position: relative; transition: box-shadow .6s cubic-bezier(.4, 0, .2, 1); width: 100%;
+}
+.pf-bw-stage { background: var(--pf-ink); border: 0; color: #fff; cursor: pointer; display: grid; inset: 0; padding: 0; place-items: center; position: absolute; z-index: 1; }
+.pf-bw-img { display: block; height: 100%; inset: 0; object-fit: cover; position: absolute; transition: transform .8s cubic-bezier(.2, .8, .2, 1); width: 100%; }
+.pf-bw-stage:hover .pf-bw-img { transform: scale(1.035); }
+.pf-bw-stage .pf-banner-video { z-index: 1; }
+.pf-bw-stage:focus-visible { outline: 3px solid var(--pf-orange); outline-offset: -5px; }
+.pf-bw-img--out { animation: pf-bw-out .62s cubic-bezier(.5, 0, .3, 1) forwards; z-index: 0; }
+.pf-bw-stage.is-new { animation: pf-bw-in .62s steps(9, end) both; }
+.pf-bw-wipe {
+  animation: pf-bw-wipe .62s steps(9, end) both; background: var(--pf-orange); bottom: 0; box-shadow: 10px 0 0 var(--pf-ink), -8px 0 0 #FFB27A;
+  pointer-events: none; position: absolute; top: 0; width: 22px; z-index: 2;
+}
+@keyframes pf-bw-in { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
+@keyframes pf-bw-wipe { from { left: 100%; } to { left: -40px; } }
+@keyframes pf-bw-out { to { filter: brightness(.45); transform: translateX(-7%) scale(.97); } }
+.pf-bw-cap {
+  background: linear-gradient(transparent, rgba(16, 12, 9, .82)); bottom: 0; color: #fff; display: grid; gap: 4px; left: 0; padding: 48px 22px 18px; pointer-events: none; position: absolute; right: 0; z-index: 3;
+}
+.pf-bw-cap b { font-size: clamp(20px, 2vw, 28px); font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-bw-cap span { color: rgba(255, 255, 255, .8); font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-bw-cap > * { animation: pf-bw-cap .45s .3s cubic-bezier(.2, .8, .2, 1) both; }
+.pf-bw-cap > span { animation-delay: .36s; }
+@keyframes pf-bw-cap { from { opacity: 0; transform: translateY(10px); } }
+.pf-bw-count { background: rgba(16, 12, 9, .72); color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 700; padding: 5px 10px; pointer-events: none; position: absolute; right: 12px; top: 12px; z-index: 3; }
+.pf-bw-arrow {
+  align-items: center; background: #FFF8F0; border: 2px solid var(--pf-ink); box-shadow: 3px 3px 0 var(--pf-ink); color: var(--pf-ink); display: flex; height: 44px; justify-content: center;
+  opacity: 0; padding: 0; position: absolute; top: calc(50% - 22px); transition: opacity .2s ease, transform .2s ease; width: 44px; z-index: 4;
+}
+.pf-bw-arrow--prev { left: 12px; transform: translateX(-8px); }
+.pf-bw-arrow--prev svg { transform: rotate(180deg); }
+.pf-bw-arrow--next { right: 12px; transform: translateX(8px); }
+.pf-bw-frame:hover .pf-bw-arrow, .pf-bw-arrow:focus-visible { opacity: 1; transform: none; }
+.pf-bw-arrow:hover { background: var(--pf-orange); }
+.pf-bw-arrow:active { box-shadow: 1px 1px 0 var(--pf-ink); transform: translate(2px, 2px); }
+.pf-bw-dots { display: flex; gap: 6px; justify-content: center; }
+.pf-bw-dots button { background: none; border: 0; cursor: pointer; height: 24px; padding: 0; position: relative; transition: width .3s cubic-bezier(.2, .8, .2, 1); width: 18px; }
+.pf-bw-dots button::before { background: rgba(29, 23, 18, .22); content: ""; height: 6px; left: 0; position: absolute; right: 0; top: 9px; }
+.pf-bw-dots button:hover::before { background: rgba(29, 23, 18, .45); }
+.pf-bw-dots button[aria-pressed="true"] { width: 44px; }
+.pf-bw-dots button[aria-pressed="true"]::before { background: rgba(29, 23, 18, .22); }
+.pf-bw-dots i { animation: pf-bw-timer linear both; background: var(--pf-ink); height: 6px; left: 0; position: absolute; top: 9px; transform-origin: 0 50%; width: 100%; }
+@keyframes pf-bw-timer { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.pf-bigwork:hover .pf-bw-dots i, .pf-bigwork:focus-within .pf-bw-dots i, .pf-hero[data-off] .pf-bw-dots i { animation-play-state: paused; }
+@media (hover: none) {
+  .pf-bigwork { touch-action: pan-y; }
+  .pf-bw-arrow { display: none; }
+  .pf-bw-dots i { animation: none; transform: scaleX(1); }
+  .pf-bw-dots button { min-height: 36px; }
+  .pf-bw-dots button::before, .pf-bw-dots i { top: 15px; }
+}
+@media (max-width: 560px) {
+  .pf-showcase.pf-bigwork { padding-right: 6px; }
+  .pf-bw-frame { aspect-ratio: 4 / 3; box-shadow: 6px 6px 0 var(--blob, var(--pf-orange)); }
+  .pf-bw-cap { padding: 40px 16px 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-bw-stage.is-new, .pf-bw-wipe, .pf-bw-img--out, .pf-bw-cap > * { animation: none; }
+  .pf-bw-wipe, .pf-bw-img--out { display: none; }
+}

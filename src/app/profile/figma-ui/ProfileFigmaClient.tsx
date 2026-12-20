@@ -870,7 +870,7 @@ function AsciiHamsters() {
     };
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest("a, button, input, textarea, select, label, [role=tab], .pf-lanyard, .pf-showcase, [data-hamster-shy]")) return;
+      if (target?.closest("a, button, input, textarea, select, label, [role=tab], .pf-lanyard, .pf-showcase, .pf-bigwork, [data-hamster-shy]")) return;
       const point = local(event);
       const { w, h } = size();
       const hit = herd.find((hamster) => point.x > hamster.x && point.x < hamster.x + w && point.y > hamster.y - hamster.jump && point.y < hamster.y + h);
@@ -1331,11 +1331,6 @@ function ProfileTabs({ tabs, active, setActive }: { tabs: ProfileTab[]; active: 
 
 const TILTS = [-4, 3, -2, 4, -3, 2];
 
-/** Letters in the title's longest word, so the big title can shrink to fit instead of breaking a word in two. */
-function longestWord(title: string) {
-  return Math.max(4, ...title.split(/\s+/).map((word) => [...word].length));
-}
-
 const SHOWCASE_SECONDS = 5;
 const BLOB_FALLBACK = "#FF7A1A";
 const blobColors = new Map<string, Promise<string>>();
@@ -1386,21 +1381,14 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   return [h * 60, s, l];
 }
 
-/** Little pixel blocks floating around the work; each switch scatters them to new spots. */
-const SHOWCASE_BITS = [
-  { x: "8%", y: "10%", size: 18, delay: 0 },
-  { x: "38%", y: "4%", size: 10, delay: .08 },
-  { x: "88%", y: "62%", size: 14, delay: .16 },
-  { x: "46%", y: "58%", size: 8, delay: .22 },
-];
-
 type ShowcaseLeaving = { key: number; src: string; title: string; role: string; meta: string };
 
 /**
- * Hero, right side: the chosen work, big, on a blob that takes the work's own colour.
- * Switching: the old picture and title slide out to the left, the new picture flies in from the
- * top right and lands, the title slides in from the right, and the blob changes colour.
- * Moves to the next work every few seconds (a bar fills on the chosen thumb) and stops while pointed at.
+ * Hero, right side: one big picture of the chosen work (like a portfolio cover), in an ink frame
+ * whose hard shadow takes the work's own colour. Clicking the picture opens the work.
+ * Switching: an orange pixel strip wipes across in steps and uncovers the next work while the old one
+ * slides back and dims. Moves on every few seconds (the chosen dot fills up) and stops while pointed at;
+ * arrows, dots and swipes change it by hand.
  */
 function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { games: MemberGameAppearance[]; onDetails: (id: string) => void; uploadSlot?: ReactNode; readOnly?: boolean }) {
   const works = games.slice(0, 6);
@@ -1449,11 +1437,6 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
     }
     setIndex(next);
   };
-  const tilt = (event: React.PointerEvent<HTMLElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    event.currentTarget.style.setProperty("--mx", ((event.clientX - box.left) / box.width - .5).toFixed(3));
-    event.currentTarget.style.setProperty("--my", ((event.clientY - box.top) / box.height - .5).toFixed(3));
-  };
   // swipe left/right to change the work (on phones this replaces the automatic change)
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const swipeStart = (event: React.PointerEvent<HTMLElement>) => { if (event.pointerType !== "mouse") swipe.current = { x: event.clientX, y: event.clientY }; };
@@ -1464,45 +1447,34 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
     const dx = event.clientX - from.x, dy = event.clientY - from.y;
     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) choose((index + (dx < 0 ? 1 : -1) + works.length) % works.length);
   };
-  const untilt = (event: React.PointerEvent<HTMLElement>) => {
-    event.currentTarget.style.setProperty("--mx", "0");
-    event.currentTarget.style.setProperty("--my", "0");
-  };
+  const step = (by: number) => choose((index + by + works.length) % works.length);
   return (
-    <section className="pf-showcase" aria-label="ผลงานเด่น" onPointerMove={tilt} onPointerLeave={untilt} onPointerDown={swipeStart} onPointerUp={swipeEnd} style={{ "--blob": colors[current.id] || BLOB_FALLBACK } as React.CSSProperties}>
-      <div className="pf-feature-blob" aria-hidden="true" />
-      <div className="pf-bits" key={`bits-${current.id}`} aria-hidden="true">
-        {SHOWCASE_BITS.map((bit, bitIndex) => (
-          <i key={bitIndex} style={{ "--x": bit.x, "--y": bit.y, "--s": `${bit.size}px`, "--d": `${bit.delay}s`, "--from-x": `${60 + bitIndex * 30}px`, "--from-y": `${-50 - bitIndex * 18}px` } as React.CSSProperties} />
-        ))}
-      </div>
-      {leaving?.src ? <figure className="pf-shot pf-shot--out" key={`shot-out-${leaving.key}`} aria-hidden="true"><img src={leaving.src} alt="" /></figure> : null}
-      <figure className="pf-shot" key={`shot-${current.id}`}>
-        {image ? <img src={image} alt={current.title} /> : <GraduationCap size={48} />}
-        {current.videoUrl ? <ProjectBannerVideo key={`${current.id}:${current.videoUrl}`} project={current} image={image} /> : null}
-        <i className="pf-shot-shine" aria-hidden="true" />
-        <i className="pf-tape" aria-hidden="true" />
-      </figure>
-      {leaving ? (
-        <div className="pf-feature-copy pf-feature-copy--out" key={`copy-out-${leaving.key}`} aria-hidden="true">
-          <span>{leaving.role}</span>
-          <h2 style={{ "--chars": longestWord(leaving.title) } as React.CSSProperties}>{leaving.title}</h2>
-          {leaving.meta ? <p>{leaving.meta}</p> : null}
+    <section className="pf-showcase pf-bigwork" aria-label="ผลงานเด่น" onPointerDown={swipeStart} onPointerUp={swipeEnd} style={{ "--blob": colors[current.id] || BLOB_FALLBACK } as React.CSSProperties}>
+      <div className="pf-bw-frame">
+        {leaving?.src ? <img className="pf-bw-img pf-bw-img--out" key={`out-${leaving.key}`} src={leaving.src} alt="" aria-hidden="true" /> : null}
+        <button type="button" className={`pf-bw-stage${leaving ? " is-new" : ""}`} key={`in-${current.id}`} onClick={() => onDetails(current.id)} aria-label={`เปิดดูผลงาน ${current.title}`}>
+          {image ? <img className="pf-bw-img" src={image} alt="" /> : <GraduationCap size={56} />}
+          {current.videoUrl ? <ProjectBannerVideo key={`${current.id}:${current.videoUrl}`} project={current} image={image} /> : null}
+        </button>
+        {leaving ? <i className="pf-bw-wipe" key={`wipe-${leaving.key}`} aria-hidden="true" /> : null}
+        <div className="pf-bw-cap" key={`cap-${current.id}`} aria-hidden="true">
+          <b>{current.title}</b>
+          <span>{[current.role || "ผู้สร้างผลงาน", meta].filter(Boolean).join(" · ")}</span>
         </div>
-      ) : null}
-      <div className="pf-feature-copy" key={`copy-${current.id}`} data-hamster-shy>
-        <span>{current.role || "ผู้สร้างผลงาน"}</span>
-        <h2 style={{ "--chars": longestWord(current.title) } as React.CSSProperties}>{current.title}</h2>
-        {meta ? <p>{meta}</p> : null}
-        <button type="button" className="pf-pill pf-pill--ink" onClick={() => onDetails(current.id)}>เปิดดูผลงานนี้</button>
+        {works.length > 1 ? (
+          <>
+            <span className="pf-bw-count" aria-hidden="true">{index + 1}/{works.length}</span>
+            <button type="button" className="pf-bw-arrow pf-bw-arrow--prev" onClick={() => step(-1)} aria-label="ผลงานก่อนหน้า"><ChevronRight size={22} strokeWidth={2.6} /></button>
+            <button type="button" className="pf-bw-arrow pf-bw-arrow--next" onClick={() => step(1)} aria-label="ผลงานถัดไป"><ChevronRight size={22} strokeWidth={2.6} /></button>
+          </>
+        ) : null}
       </div>
       {works.length > 1 ? (
-        <div className="pf-showcase-thumbs" role="group" aria-label={`เลือกผลงานเด่น จาก ${works.length} ชิ้น`}>
+        <div className="pf-bw-dots" role="group" aria-label={`เลือกผลงานเด่น จาก ${works.length} ชิ้น`}>
           {works.map((game, gameIndex) => (
-            <button type="button" key={game.id} aria-pressed={gameIndex === index} aria-label={game.title} title={game.title} style={{ "--tilt": `${TILTS[gameIndex % TILTS.length]}deg` } as React.CSSProperties} onClick={() => choose(gameIndex)}>
-              {game.posterSrc || game.iconSrc ? <img src={game.posterSrc || game.iconSrc} alt="" /> : <span aria-hidden="true">{gameIndex + 1}</span>}
+            <button type="button" key={game.id} aria-pressed={gameIndex === index} aria-label={game.title} onClick={() => choose(gameIndex)}>
               {gameIndex === index ? (
-                <i className="pf-thumb-timer" key={`timer-${current.id}`} style={{ animationDuration: `${SHOWCASE_SECONDS}s` }} aria-hidden="true" onAnimationEnd={() => choose((index + 1) % works.length)} />
+                <i key={`timer-${current.id}`} style={{ animationDuration: `${SHOWCASE_SECONDS}s` }} onAnimationEnd={() => step(1)} />
               ) : null}
             </button>
           ))}
@@ -1511,7 +1483,6 @@ function WorkShowcase({ games, onDetails, uploadSlot, readOnly = false }: { game
     </section>
   );
 }
-
 /** "ผลงาน" tab: every work as a pinned card. */
 function WorksPanel({ games, onDetails, uploadSlot, readOnly = false }: { games: MemberGameAppearance[]; onDetails: (id: string) => void; uploadSlot?: ReactNode; readOnly?: boolean }) {
   return (
