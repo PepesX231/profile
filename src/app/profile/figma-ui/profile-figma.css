@@ -2300,3 +2300,12 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 .pf-root .navbar.navbar--unified .nav-profile-avatar-link:hover, .pf-root .navbar.navbar--unified .nav-profile-avatar-link:focus-visible { border: 0; box-shadow: 0 0 0 3px rgba(207, 109, 23, .2); }
 .pf-root .navbar.navbar--unified .nav-profile-avatar-image, .pf-root .navbar.navbar--unified .nav-profile-avatar-fallback { border-radius: 50%; }
 .pf-root .navbar.navbar--unified .nav-coin-balance { background: transparent; padding: 0; }
+/* round 19: the pointed course picture grows wider (the others give it room); its numbered name slides along */
+.pf-ribbon-band button { transition: filter .35s ease, flex-grow .55s cubic-bezier(.2, .8, .2, 1); }
+.pf-ribbon-band button.is-on { flex-grow: 2.4; }
+.pf-ribbon-band button.is-on img { transform: scale(1.04); }
+.pf-ribbon-label { transition: opacity .3s ease, left .55s cubic-bezier(.2, .8, .2, 1), top .55s cubic-bezier(.2, .8, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .pf-ribbon-band button, .pf-ribbon-label { transition: none; } }
+/* while one picture is wide the others are narrow, so their names would run into each other: show only their numbers */
+.pf-ribbon-label span { transition: background-color .25s ease, color .25s ease, opacity .25s ease; }
+.pf-ribbon-inner:has(.pf-ribbon-label.is-on) .pf-ribbon-label:not(.is-on) span { opacity: 0; }

@@ -1886,6 +1886,7 @@ function courseGains(row: EnrollmentRow, games: MemberGameAppearance[], member: 
 
 
 /** Ribbon edges in 0..1 of the box: top and bottom of the picture band, sampled so the labels can sit right on them. */
+const RIBBON_GROW = 2.4;
 const RIBBON_TOP = (x: number) => .13 + .08 * Math.sin(x * 6.6 + .9) + .03 * Math.sin(x * 15 + 2);
 const RIBBON_BOTTOM = (x: number) => .87 + .08 * Math.sin(x * 6.1 + 2.6) + .03 * Math.sin(x * 13 + .4);
 const RIBBON_PATH = (() => {
@@ -1901,6 +1902,10 @@ const RIBBON_DOTS = ["#D9A25F", "#A88BB5", "#5A4A42", "#4F9A98", "#D9663F", "#C9
 
 /** Course pictures side by side in one wavy band; a numbered name sits above or below each picture, alternating. */
 function CourseRibbon({ rows, hover, setHover, onOpen }: { rows: EnrollmentRow[]; hover: string; setHover: (id: string) => void; onOpen: (id: string) => void }) {
+  // the pointed picture grows to RIBBON_GROW times its share; the numbered names follow their picture's new middle
+  const widths = rows.map((row) => (row.id === hover ? RIBBON_GROW : 1));
+  const total = widths.reduce((sum, w) => sum + w, 0);
+  const middles = widths.map((w, i) => (widths.slice(0, i).reduce((sum, v) => sum + v, 0) + w / 2) / total);
   return (
     <div className="pf-ribbon" aria-hidden="true">
       <div className="pf-ribbon-inner" style={{ "--n": rows.length } as React.CSSProperties}>
@@ -1914,10 +1919,11 @@ function CourseRibbon({ rows, hover, setHover, onOpen }: { rows: EnrollmentRow[]
           ))}
         </div>
         {rows.map((row, index) => {
-          const x = (index + .5) / rows.length;
+          const base = (index + .5) / rows.length;
+          const x = middles[index];
           const up = index % 2 === 0;
           return (
-            <button type="button" tabIndex={-1} key={row.id} className={`pf-ribbon-label${up ? " is-up" : ""}${x > .78 ? " is-end" : ""}${hover === row.id ? " is-on" : ""}`} style={{ "--x": x, "--y": up ? RIBBON_TOP(x) : RIBBON_BOTTOM(x), "--dot": RIBBON_DOTS[index % RIBBON_DOTS.length] } as React.CSSProperties} onMouseEnter={() => setHover(row.id)} onMouseLeave={() => setHover("")} onClick={() => onOpen(row.id)}>
+            <button type="button" tabIndex={-1} key={row.id} className={`pf-ribbon-label${up ? " is-up" : ""}${base > .78 ? " is-end" : ""}${hover === row.id ? " is-on" : ""}`} style={{ "--x": x, "--y": up ? RIBBON_TOP(x) : RIBBON_BOTTOM(x), "--dot": RIBBON_DOTS[index % RIBBON_DOTS.length] } as React.CSSProperties} onMouseEnter={() => setHover(row.id)} onMouseLeave={() => setHover("")} onClick={() => onOpen(row.id)}>
               <b>{index + 1}</b><span>{row.course?.name || "คอร์ส HamsterHub"}</span>
             </button>
           );
