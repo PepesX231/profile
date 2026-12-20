@@ -2399,3 +2399,53 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   .pf-bw-cap span { font-size: 12.5px; }
   .pf-bw-count { font-size: 12px; padding: 4px 8px; right: 8px; top: 8px; }
 }
+/* round 23: on computers the featured work runs out past the page column to near the screen's right edge
+   (the page column is at most 1280px wide and centred; 40px is left for the shadow and the scrollbar) */
+@media (min-width: 1101px) {
+  .pf-showcase.pf-bigwork { margin-right: calc(-1 * (max(0px, (100vw - 1280px) / 2) + clamp(16px, 4vw, 48px)) + 40px); }
+  .pf-bw-frame { aspect-ratio: 16 / 10; }
+}
+/* round 23: the main site's pointing effects on the top menu links (pieces added by ProfileFigmaClient) */
+.pf-root .navbar.navbar--unified .nav-link-item[data-pf-fx] { font-size: 0; overflow: visible; }
+.pf-root .navbar.navbar--unified .nav-link-item[data-pf-fx] .pf-fx { display: inline-block; font-size: 15px; line-height: 1.5; position: relative; vertical-align: top; }
+@media (max-width: 1100px) { .pf-root .navbar.navbar--unified .nav-link-item[data-pf-fx] .pf-fx { font-size: 14px; } }
+/* Home: the word rolls up and its Thai name rolls in */
+.pf-fx-roll { clip-path: inset(-8px -90px 0); display: inline-block; height: 1.5em; position: relative; vertical-align: top; }
+.pf-fx-roll > span { display: block; transition: transform .45s cubic-bezier(.5, 1.6, .4, 1); }
+.pf-fx-roll > .pf-fx-next { color: #B85F14; font-size: .92em; font-weight: 700; left: 50%; position: absolute; top: 0; transform: translate(-50%, 110%); white-space: nowrap; }
+.nav-link-item:is(:hover, :focus-visible) .pf-fx-roll > span:first-child { transform: translateY(-110%); }
+.nav-link-item:is(:hover, :focus-visible) .pf-fx-roll > .pf-fx-next { transform: translate(-50%, 0); }
+/* Course: the word turns to shining gold */
+.nav-link-item:is(:hover, :focus-visible) .pf-fx-gold {
+  -webkit-background-clip: text; background: linear-gradient(100deg, #8A5208 0%, #C07A12 28%, #FFE29A 44%, #FFF6DA 50%, #FFE29A 56%, #C07A12 72%, #8A5208 100%) 0 0 / 260% 100%;
+  background-clip: text; color: transparent; font-weight: 700; animation: pf-fx-fame 2.2s cubic-bezier(.4, 0, .2, 1) infinite, pf-fx-glow 2.2s ease-in-out infinite alternate;
+}
+@keyframes pf-fx-fame { 0% { background-position: 100% 0; } 60%, 100% { background-position: 0 0; } }
+@keyframes pf-fx-glow { from { filter: drop-shadow(0 0 2px rgba(255, 190, 70, .55)) drop-shadow(0 0 6px rgba(255, 170, 40, .35)); } to { filter: drop-shadow(0 0 3px rgba(255, 200, 90, .85)) drop-shadow(0 0 10px rgba(255, 170, 40, .6)); } }
+/* Activity: a hand-drawn circle draws itself round the word, then a paw stamps on */
+.pf-fx-ring { bottom: -9px; height: calc(100% + 18px); left: -14px; overflow: visible; pointer-events: none; position: absolute; top: -9px; width: calc(100% + 28px); }
+.pf-fx-ring path { fill: none; opacity: 0; stroke: #E8833A; stroke-dasharray: 1; stroke-dashoffset: 1; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; transition: stroke-dashoffset .55s cubic-bezier(.6, 0, .3, 1); }
+.pf-fx-paw { fill: #E8833A; opacity: 0; transform: scale(.3) rotate(-20deg); transform-box: fill-box; transform-origin: center; transition: opacity .2s .45s, transform .35s cubic-bezier(.3, 1.8, .5, 1) .45s; }
+.nav-link-item:is(:hover, :focus-visible) .pf-fx-ring path { opacity: 1; stroke-dashoffset: 0; }
+.nav-link-item:is(:hover, :focus-visible) .pf-fx-paw { opacity: 1; transform: rotate(15deg); }
+/* About: letters hop one after another, a pixel "!" pops up and a dashed line marches under it */
+.pf-fx-hop { display: inline-flex; position: relative; }
+.pf-fx-hop b { display: inline-block; font-weight: inherit; white-space: pre; }
+.nav-link-item:is(:hover, :focus-visible) .pf-fx-hop b { animation: pf-fx-hop .42s steps(3, end) calc(var(--i) * 45ms) 1 both; }
+.pf-fx-mark {
+  background: #FFB81C; clip-path: polygon(0 3px, 3px 3px, 3px 0, calc(100% - 3px) 0, calc(100% - 3px) 3px, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 3px), 0 calc(100% - 3px));
+  color: #1D1712; display: grid; font: 900 13px/1 inherit; font-style: normal; height: 18px; left: calc(50% - 8px); opacity: 0; place-items: center; pointer-events: none; position: absolute; top: -21px;
+  transform: translateY(8px) scale(.2); transition: opacity .15s, transform .3s cubic-bezier(.3, 1.8, .5, 1); width: 16px;
+}
+.nav-link-item:is(:hover, :focus-visible) .pf-fx-mark { animation: pf-fx-bob .8s steps(2, jump-none) .35s infinite; opacity: 1; transform: none; }
+.pf-fx-hop::after { background: repeating-linear-gradient(90deg, #E8833A 0 4px, transparent 4px 8px); background-size: 8px 3px; bottom: -5px; content: ""; height: 3px; left: 0; position: absolute; right: 0; transform: scaleX(0); transform-origin: left; transition: transform .35s steps(6, end); }
+.nav-link-item:is(:hover, :focus-visible) .pf-fx-hop::after { animation: pf-fx-march .5s steps(2) .35s infinite; transform: scaleX(1); }
+@keyframes pf-fx-hop { 0%, 100% { transform: none; } 50% { transform: translateY(-5px); } }
+@keyframes pf-fx-bob { 0% { translate: 0 0; } 100% { translate: 0 -3px; } }
+@keyframes pf-fx-march { to { background-position: 8px 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pf-fx-roll > span, .pf-fx-ring path, .pf-fx-paw, .pf-fx-mark, .pf-fx-hop::after { transition: none; }
+  .nav-link-item .pf-fx-gold, .nav-link-item .pf-fx-hop b, .nav-link-item .pf-fx-mark, .nav-link-item .pf-fx-hop::after { animation: none !important; }
+}
+/* the "!" sat above the top of the screen on this shorter bar */
+.pf-fx-mark { height: 15px; top: -15px; width: 14px; font-size: 11px; left: calc(50% - 7px); }

@@ -2243,6 +2243,61 @@ function LineMark() {
 /* ───────────────────────── Root ───────────────────────── */
 
 export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadError = "", initialView = "profile", readOnly = false }: Props) {
+  // the top menu's links get the main site's pointing effects (Navbar.jsx can't be edited, so this page adds
+  // the extra pieces itself): Home rolls to its Thai name, Course shines gold, Activity gets a hand-drawn
+  // circle and a paw, About hops letter by letter with a pixel "!". The link's own text stays for screen readers.
+  useEffect(() => {
+    const KINDS = ["roll", "gold", "circle", "hop"] as const;
+    const ROLL_TO: Record<string, string> = { Home: "หน้าแรก", Course: "คอร์สเรียน", Activity: "กิจกรรม", About: "เกี่ยวกับเรา" };
+    const svgNs = "http://www.w3.org/2000/svg";
+    const el = (tag: string, cls?: string, text?: string) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text) node.textContent = text; return node; };
+    const dress = () => {
+      document.querySelectorAll<HTMLAnchorElement>(".navbar .nav-center .nav-link-item").forEach((link, linkIndex) => {
+        if (link.dataset.pfFx) return;
+        const kind = KINDS[linkIndex % KINDS.length];
+        const label = (link.textContent || "").trim();
+        const fx = el("span", `pf-fx pf-fx--${kind}`);
+        fx.setAttribute("aria-hidden", "true");
+        if (kind === "roll") {
+          const roll = el("span", "pf-fx-roll");
+          roll.append(el("span", "", label), el("span", "pf-fx-next", ROLL_TO[label] || label));
+          fx.append(roll);
+        } else if (kind === "gold") {
+          fx.append(el("span", "pf-fx-gold", label));
+        } else if (kind === "circle") {
+          fx.append(label);
+          const svg = document.createElementNS(svgNs, "svg");
+          svg.setAttribute("viewBox", "0 0 120 40");
+          svg.setAttribute("preserveAspectRatio", "none");
+          svg.setAttribute("class", "pf-fx-ring");
+          const path = document.createElementNS(svgNs, "path");
+          path.setAttribute("pathLength", "1");
+          path.setAttribute("d", "M70 4C40 1 8 6 5 19c-3 14 40 19 72 17 30-2 42-11 38-21C111 4 86 1 56 4");
+          const paw = document.createElementNS(svgNs, "g");
+          paw.setAttribute("class", "pf-fx-paw");
+          [["ellipse", { cx: "117", cy: "5.5", rx: "3.6", ry: "3" }], ["circle", { cx: "111.6", cy: "1.2", r: "1.5" }], ["circle", { cx: "115.3", cy: "-1.2", r: "1.5" }], ["circle", { cx: "119.4", cy: "-1", r: "1.5" }], ["circle", { cx: "122.6", cy: "1.6", r: "1.5" }]].forEach(([tag, attrs]) => {
+            const dot = document.createElementNS(svgNs, tag as string);
+            Object.entries(attrs as Record<string, string>).forEach(([key, value]) => dot.setAttribute(key, value));
+            paw.append(dot);
+          });
+          svg.append(path, paw);
+          fx.append(svg);
+        } else {
+          const word = el("span", "pf-fx-hop");
+          [...label].forEach((letter, letterIndex) => { const b = el("b", "", letter); b.style.setProperty("--i", String(letterIndex)); word.append(b); });
+          word.append(el("i", "pf-fx-mark", "!"));
+          fx.append(word);
+        }
+        link.append(fx);
+        link.dataset.pfFx = kind;
+      });
+    };
+    dress();
+    const watch = new MutationObserver(dress);
+    const bar = document.querySelector(".navbar");
+    if (bar) watch.observe(bar, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, []);
   // the top menu's Project Showcase button opens the works page in this same tab (owner's request);
   // the shared Navbar can't be edited, so this page points its button there itself
   useEffect(() => {
