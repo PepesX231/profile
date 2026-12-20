@@ -2375,3 +2375,11 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   .pf-bw-stage.is-new, .pf-bw-wipe, .pf-bw-img--out, .pf-bw-cap > * { animation: none; }
   .pf-bw-wipe, .pf-bw-img--out { display: none; }
 }
+/* round 21: the featured work bigger and taller (the name column gives it room); on tablets and phones it is taller too */
+@media (min-width: 1101px) {
+  .pf-hero-inner { grid-template-columns: 236px minmax(320px, .7fr) minmax(0, 1.45fr); }
+  .pf-showcase.pf-bigwork { padding-right: 12px; }
+  .pf-bw-frame { aspect-ratio: 5 / 4; }
+}
+@media (min-width: 561px) and (max-width: 1100px) { .pf-bw-frame { aspect-ratio: 4 / 3; } }
+@media (max-width: 560px) { .pf-bw-frame { aspect-ratio: 1 / 1; } }
