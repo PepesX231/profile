@@ -2223,53 +2223,75 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 @media (hover: none) { .pf-ribbon-cta { display: none; } }
 @media (prefers-reduced-motion: reduce) { .pf-ribbon-band img, .pf-ribbon-cta, .pf-ribbon-label::before { transition: none; } }
 
-/* ══════════ round 17: the site's top menu, profile page only ══════════
-   A dark ink bar with an orange edge: Hamster Hub's own colours. Links are small caps with a pixel square
-   that lights up orange on the current/pointed link; the Project Showcase button is orange with a hard shadow. */
+/* ══════════ round 18: the top menu follows the new Hamster Hub site (hamtercocol/next) ══════════
+   Cream bar; the name in title case; the links sit side by side in one light strip and the current one
+   gets a white chip; Project Showcase is an ink button with an orange light running round its edge. */
+@property --pf-nav-cm { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes pfNavComet { to { --pf-nav-cm: 360deg; } }
 .pf-root .navbar.navbar--unified, .pf-root[data-backdrop] .navbar.navbar--unified, .pf-root[data-backdrop="plain"] .navbar.navbar--unified, .pf-root[data-backdrop="image"] .navbar.navbar--unified {
-  background: #16110D !important; border-bottom: 0; box-shadow: 0 1px 0 rgba(255, 244, 232, .06);
+  background: rgba(255, 250, 243, .97) !important; border-bottom: 1px solid rgba(29, 23, 18, .07); box-shadow: 0 10px 30px -22px rgba(60, 35, 10, .45);
 }
-.pf-root .navbar.navbar--unified::after {
-  background: linear-gradient(90deg, transparent, var(--pf-orange) 18%, #FFB27A 50%, var(--pf-orange) 82%, transparent); bottom: 0; content: ""; height: 2px; left: 0; opacity: .85; pointer-events: none; position: absolute; right: 0;
-}
-.pf-root .navbar.navbar--unified .navbar-brand-lockup, .pf-root .navbar.navbar--unified .navbar-brand-lockup span { color: #FFF4E8; }
-.pf-root .navbar.navbar--unified .navbar-brand-lockup strong { color: var(--pf-orange); }
-.pf-root .navbar.navbar--unified .nav-center { background: transparent; gap: 4px; padding: 0; }
+.pf-root .navbar.navbar--unified .navbar-logo { gap: 9px; }
+.pf-root .navbar.navbar--unified .hamster-logo { border-radius: 50%; height: 34px; object-fit: cover; width: 34px; }
+.pf-root .navbar.navbar--unified .navbar-brand-lockup { align-items: baseline; color: #1D1712; display: inline-flex; font-size: 19px; font-weight: 800; gap: .28em; letter-spacing: 0; }
+.pf-root .navbar.navbar--unified .navbar-brand-lockup > span, .pf-root .navbar.navbar--unified .navbar-brand-lockup > strong { color: #1D1712; display: inline-block; font: inherit; text-transform: lowercase; }
+.pf-root .navbar.navbar--unified .navbar-brand-lockup > span::first-letter, .pf-root .navbar.navbar--unified .navbar-brand-lockup > strong::first-letter { text-transform: uppercase; }
+.pf-root .navbar.navbar--unified .nav-center { background: transparent; border: 0; border-radius: 0; gap: 0; padding: 0; }
 .pf-root .navbar.navbar--unified .nav-link-item {
-  align-items: center; background: transparent; border-radius: 0; color: rgba(255, 244, 232, .62); display: inline-flex; font-size: 13px; font-weight: 700; gap: 8px;
-  letter-spacing: .12em; padding: 10px 14px; position: relative; text-transform: uppercase;
+  background: rgba(29, 23, 18, .05); border-radius: 0; color: #424245; font-size: 15px; font-weight: 500; isolation: isolate; letter-spacing: 0; padding: 11px 18px; position: relative; text-transform: none; transition: color .2s ease;
 }
-.pf-root .navbar.navbar--unified .nav-link-item::before {
-  background: rgba(255, 244, 232, .22); content: ""; flex: none; height: 6px; transition: background-color .2s ease, transform .2s ease; width: 6px;
-}
+.pf-root .navbar.navbar--unified .nav-link-item:first-child { padding-left: 22px; }
+.pf-root .navbar.navbar--unified .nav-link-item:last-child { padding-right: 22px; }
+.pf-root .navbar.navbar--unified .nav-link-item::before { display: none; }
 .pf-root .navbar.navbar--unified .nav-link-item::after {
-  background: var(--pf-orange); bottom: 4px; content: ""; display: block; height: 2px; left: 14px; position: absolute; right: 14px; transform: scaleX(0); transform-origin: 0 50%; transition: transform .25s cubic-bezier(.2, .8, .2, 1);
+  background: #fff; bottom: 4px; box-shadow: 0 2px 8px -3px rgba(29, 23, 18, .25); content: ""; display: block; height: auto; left: 8px; opacity: 0; position: absolute; right: 8px; top: 4px; transform: scale(.92); transition: opacity .2s ease, transform .22s cubic-bezier(.23, 1, .32, 1); z-index: -1;
 }
-.pf-root .navbar.navbar--unified .nav-link-item:hover, .pf-root .navbar.navbar--unified .nav-link-item.nav-link-active { background: transparent; color: #FFF4E8; }
-.pf-root .navbar.navbar--unified .nav-link-item:hover::before, .pf-root .navbar.navbar--unified .nav-link-item.nav-link-active::before { background: var(--pf-orange); transform: rotate(45deg); }
-.pf-root .navbar.navbar--unified .nav-link-item:hover::after { transform: scaleX(1); }
-.pf-root .navbar.navbar--unified .nav-coin-balance { border: 1px solid rgba(255, 244, 232, .16); gap: 6px; padding: 4px 10px 4px 5px; }
+.pf-root .navbar.navbar--unified .nav-link-item:first-child::after { left: 12px; }
+.pf-root .navbar.navbar--unified .nav-link-item:last-child::after { right: 12px; }
+.pf-root .navbar.navbar--unified .nav-link-item:hover { background: rgba(29, 23, 18, .05); color: #1D1712; }
+.pf-root .navbar.navbar--unified .nav-link-item.nav-link-active { background: rgba(29, 23, 18, .05); color: #1D1712; font-weight: 600; }
+.pf-root .navbar.navbar--unified .nav-link-item.nav-link-active::after { opacity: 1; transform: none; }
+.pf-root .navbar.navbar--unified .nav-link-item:focus-visible { outline: 2px solid #1D1712; outline-offset: -2px; }
+.pf-root .navbar.navbar--unified .nav-coin-balance { background: rgba(29, 23, 18, .05); border: 0; border-radius: 0; gap: 6px; padding: 5px 12px 5px 6px; }
 .pf-root .navbar.navbar--unified .nav-coin-icon { height: 24px; width: 24px; }
-.pf-root .navbar.navbar--unified .nav-coin-value { color: #FFF4E8; }
-.pf-root .navbar.navbar--unified .nav-profile-avatar-link { border: 2px solid #FFF4E8; border-radius: 0; box-shadow: 3px 3px 0 var(--pf-orange); height: 40px; width: 40px; flex-basis: 40px; }
+.pf-root .navbar.navbar--unified .nav-coin-value { color: #1D1712; font-weight: 700; }
+.pf-root .navbar.navbar--unified .nav-profile-avatar-link { border: 1.5px solid #1D1712; border-radius: 0; box-shadow: 3px 3px 0 #1D1712; flex-basis: 38px; height: 38px; width: 38px; }
 .pf-root .navbar.navbar--unified .nav-profile-avatar-image, .pf-root .navbar.navbar--unified .nav-profile-avatar-fallback { border-radius: 0; }
-.pf-root .navbar.navbar--unified .nav-showcase-btn {
-  background: var(--pf-orange); border: 2px solid var(--pf-orange); border-radius: 0; box-shadow: 4px 4px 0 #FFF4E8; color: var(--pf-ink); font-weight: 800; transition: box-shadow .15s ease, transform .15s ease;
+.pf-root .navbar.navbar--unified .nav-showcase-btn, .pf-root .navbar.navbar--unified .nav-login-btn {
+  animation: pfNavComet 3.2s linear infinite;
+  background: linear-gradient(#1D1611, #1D1611) padding-box, conic-gradient(from var(--pf-nav-cm), transparent 0 55%, rgba(207, 109, 23, .15) 62%, #CF6D17 84%, #fff 91%, transparent 93%) border-box;
+  border: 2px solid transparent; border-radius: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 6px 16px -8px rgba(29, 22, 17, .7); color: #fff;
+  font-size: 15px; font-weight: 600; min-height: 40px; min-width: 0; padding: 0 20px; transition: box-shadow .3s ease, transform .2s ease;
 }
-.pf-root .navbar.navbar--unified .nav-showcase-btn:hover { background: #FF8F3D; border-color: #FF8F3D; box-shadow: 2px 2px 0 #FFF4E8; transform: translate(2px, 2px); }
-.pf-root .navbar.navbar--unified .nav-login-btn { border-color: #FFF4E8; border-radius: 0; color: #FFF4E8; }
-.pf-root .navbar.navbar--unified .nav-login-btn:hover { background: rgba(255, 244, 232, .1); border-color: #FFF4E8; }
-.pf-root .navbar.navbar--unified .hamburger-button { background: transparent; border: 1px solid rgba(255, 244, 232, .3); border-radius: 0; color: #FFF4E8; }
-.pf-root .navbar.navbar--unified .mobile-menu, .pf-root .mobile-menu { background: #16110D !important; }
-.pf-root .navbar.navbar--unified .mobile-menu-item { color: #FFF4E8; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-.pf-root .navbar.navbar--unified .mobile-menu-item:hover { color: var(--pf-orange); }
-.pf-root .navbar.navbar--unified .mobile-menu-showcase { background: var(--pf-orange); border-color: var(--pf-orange); border-radius: 0; box-shadow: 4px 4px 0 #FFF4E8; color: var(--pf-ink); }
-@media (prefers-reduced-motion: reduce) { .pf-root .navbar.navbar--unified .nav-link-item::after, .pf-root .navbar.navbar--unified .nav-link-item::before { transition: none; } }
-/* narrower screens that still show the links: tighter links so the Project Showcase button fits */
+.pf-root .navbar.navbar--unified .nav-showcase-btn:hover, .pf-root .navbar.navbar--unified .nav-login-btn:hover {
+  animation-duration: 1.1s;
+  background: linear-gradient(180deg, #CF6D17, #1D1611) padding-box, conic-gradient(from var(--pf-nav-cm), transparent 0 55%, rgba(207, 109, 23, .15) 62%, #CF6D17 84%, #fff 91%, transparent 93%) border-box;
+  border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 0 0 4px rgba(207, 109, 23, .15), 0 10px 22px -8px rgba(207, 109, 23, .7); color: #fff; transform: translateY(-1px);
+}
+.pf-root .navbar.navbar--unified .nav-showcase-btn:active, .pf-root .navbar.navbar--unified .nav-login-btn:active { transform: scale(.96); }
+.pf-root .navbar.navbar--unified .hamburger-button { background: transparent; border: 0; border-radius: 0; box-shadow: none; color: #1D1712; }
+.pf-root .navbar.navbar--unified .mobile-menu, .pf-root .mobile-menu { background: #FFFAF3 !important; box-shadow: 0 30px 50px -30px rgba(60, 35, 10, .5); }
+.pf-root .navbar.navbar--unified .mobile-menu-item {
+  border-bottom: 1px solid rgba(29, 23, 18, .07); border-radius: 0; color: #1D1712; font-size: 17px; font-weight: 600; letter-spacing: 0; text-transform: none; transition: padding .25s cubic-bezier(.3, 1.5, .5, 1), color .2s ease;
+}
+.pf-root .navbar.navbar--unified .mobile-menu-item:hover, .pf-root .navbar.navbar--unified .mobile-menu-item:active { color: #D9741A; padding-left: 8px; }
+.pf-root .navbar.navbar--unified .mobile-menu-showcase, .pf-root .navbar.navbar--unified .mobile-menu-showcase:hover {
+  background: #1D1611; border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px rgba(207, 109, 23, .5), 0 6px 16px -8px rgba(29, 22, 17, .7); color: #fff; padding-left: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pf-root .navbar.navbar--unified .nav-showcase-btn, .pf-root .navbar.navbar--unified .nav-login-btn { animation: none; }
+  .pf-root .navbar.navbar--unified .nav-link-item::after { transition: none; }
+}
+/* narrower screens that still show the links: tighter chips so the button fits */
 @media (max-width: 1100px) {
-  .pf-root .navbar.navbar--unified .nav-center { gap: 0; }
-  .pf-root .navbar.navbar--unified .nav-link-item { font-size: 12px; gap: 6px; letter-spacing: .04em; padding: 10px 8px; }
-  .pf-root .navbar.navbar--unified .nav-link-item::after { left: 8px; right: 8px; }
-  .pf-root .navbar.navbar--unified .nav-showcase-btn { font-size: 13px; min-width: 0; padding: 8px 12px; }
+  .pf-root .navbar.navbar--unified .nav-link-item { font-size: 14px; padding: 10px 12px; }
+  .pf-root .navbar.navbar--unified .nav-link-item:first-child { padding-left: 14px; }
+  .pf-root .navbar.navbar--unified .nav-link-item:last-child { padding-right: 14px; }
+  .pf-root .navbar.navbar--unified .nav-link-item::after { left: 5px; right: 5px; }
+  .pf-root .navbar.navbar--unified .nav-showcase-btn { font-size: 14px; padding: 0 14px; }
 }
-@media (max-width: 900px) { .pf-root .navbar.navbar--unified .nav-link-item::before { display: none; } }
+/* tablets: like the new site, the links and the button move into the ☰ menu (at 820px they ran into the name and the coins) */
+@media (max-width: 960px) {
+  .pf-root .navbar.navbar--unified .nav-center, .pf-root .navbar.navbar--unified .nav-showcase-btn { display: none; }
+  .pf-root .navbar.navbar--unified .hamburger-button { align-items: center; display: flex; font-size: 2rem; height: 42px; justify-content: center; width: 42px; }
+}
