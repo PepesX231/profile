@@ -1255,6 +1255,7 @@ const TAB_ICONS: Record<string, typeof LayoutGrid> = {
   "pf-works": LayoutGrid,
   "pf-skills": Star,
   "pf-reviews": MessageSquareQuote,
+  "pf-about": UserRound,
   "pf-courses": GraduationCap,
 };
 
@@ -2085,7 +2086,7 @@ function CourseDetail({ row, member, onBack, onProject, readOnly = false }: { ro
       <div className="pf-course-hero">
         <span className="pf-course-logo pf-course-logo--large">{row.course?.image ? <img src={row.course.image} alt="" /> : <GraduationCap size={52} />}</span>
         <h2>{row.course?.name || "คอร์ส HamsterHub"}</h2>
-        {readOnly ? null : <p className="pf-course-price">{baht(pay.total)}</p>}
+        {readOnly ? null : <p className="pf-course-price">{pay.total ? baht(pay.total) : "เรียนฟรี"}</p>}
         <p className="pf-course-date">{courseDates(row.course)}</p>
       </div>
       <h3 className="pf-section-title pf-section-title--center">{readOnly ? "ผลงาน" : "ผลงานของคุณ"}</h3>
@@ -2280,12 +2281,17 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
   const rows = useMemo(() => (readOnly ? coursesFromGames(member.games) : enrollmentRows), [readOnly, member.games, enrollmentRows]);
   const [view, setViewState] = useState<View>(initialView === "account" ? { name: "account" } : { name: "profile" });
   // Keep the browser Back button inside the profile: every view change is a history entry.
+  // Next.js's own entries in the history state are kept: without them, Back made Next.js reload the whole page
+  // (slow, and it lost the chosen tab and the scroll position).
+  // where the profile was scrolled to when a course or work was opened, so Back returns to the same spot
+  const profileY = useRef<number | null>(null);
   const setView = useCallback((next: View) => {
-    window.history.pushState({ pfView: next }, "");
+    if (document.querySelector(".pf-page--profile")) profileY.current = window.scrollY;
+    window.history.pushState({ ...(window.history.state ?? {}), pfView: next }, "");
     setViewState(next);
   }, []);
   useEffect(() => {
-    window.history.replaceState({ pfView: initialView === "account" ? { name: "account" } : { name: "profile" } }, "");
+    window.history.replaceState({ ...(window.history.state ?? {}), pfView: initialView === "account" ? { name: "account" } : { name: "profile" } }, "");
     const onPop = (event: PopStateEvent) => setViewState((event.state?.pfView as View | undefined) ?? { name: "profile" });
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -2294,7 +2300,15 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
   const [toast, setToast] = useState("");
 
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(""), 3200); return () => window.clearTimeout(timer); }, [toast]);
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [view]);
+  useEffect(() => {
+    if (view.name === "profile" && profileY.current !== null) {
+      const y = profileY.current;
+      profileY.current = null;
+      requestAnimationFrame(() => window.scrollTo({ top: y, behavior: "instant" }));
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [view]);
 
   const grade = GRADE_LEVEL_OPTIONS.find((option) => option.code === account?.gradeLevel)?.short || "";
   const name = readOnly ? publicProfileHeadline(member) : account?.fullname?.trim() || member.name?.trim() || member.username;
@@ -2426,8 +2440,8 @@ export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadE
         </section>
         <ProfileTabs active={profileTab} setActive={setProfileTab} tabs={([
           rows.length || coursesLoading || coursesFailed ? { id: "pf-courses", label: "คอร์ส", content: <CourseTimeline games={games} member={member} readOnly={readOnly} rows={rows} loading={coursesLoading} failed={coursesFailed} onRetry={retryCourses} onOpen={(id) => setView({ name: "course", id })} /> } : null,
-          hasSkills ? { id: "pf-skills", label: "เก่งอะไร", content: <SkillsSection scores={scores} roles={roleTags} nowBuilding={member.profileCustomization?.nowBuilding} tools={tools} /> } : null,
-          hasReviews ? { id: "pf-reviews", label: "รีวิว", content: <ReviewsSection reports={reports} /> } : null,
+          // "เกี่ยวกับ": what the student is good at, then the coaches' reviews, in one tab
+          hasSkills || hasReviews ? { id: "pf-about", label: "เกี่ยวกับ", content: <>{hasSkills ? <SkillsSection scores={scores} roles={roleTags} nowBuilding={member.profileCustomization?.nowBuilding} tools={tools} /> : null}{hasReviews ? <ReviewsSection reports={reports} /> : null}</> } : null,
           { id: "pf-works", label: "ผลงาน", content: <WorksPanel games={games} onDetails={openProject} uploadSlot={upload} readOnly={readOnly} /> },
         ] as Array<ProfileTab | null>).filter((tab): tab is ProfileTab => Boolean(tab))} />
         </div>

@@ -35,7 +35,7 @@ export const DEMO_MEMBER: AggregateMember = {
   ],
   certificates: [{ id: "cert-1", courseId: "615752", eventName: "National Project", fileUrl: "/mock/certificate.svg", issuedAt: "2026-11-20T00:00:00.000Z" }],
   projectsCount: 4, visitsCount: 0, questsCount: 0,
-  invitedCount: 4, referralCode: "DEMO", coins: 88, rank: "Member", override: null,
+  invitedCount: 9, referralCode: "DEMO", coins: 88, rank: "Member", override: null,
   learnerScores: { spirit: 9, power: 7, creative: 8, empathy: 6, communicate: 7 },
   profileCustomization: { website: "", nowBuilding: "เกมเล่นพร้อมกัน 4 คน บน Unity", crestTone: "orange", banner: { mode: "auto" } },
 };
