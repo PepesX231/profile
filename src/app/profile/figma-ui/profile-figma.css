@@ -2159,3 +2159,24 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   .pf-hero-info .pf-tags { margin-top: 10px; }
   .pf-hero-info .pf-invite-cta { margin-top: 16px; }
 }
+
+/* ══════════ round 15: calmer featured work, ⋯ beside the role tags ══════════
+   The picture no longer covers the title: picture on the right half, words on the left half.
+   The floating squares, tape and moving shine are gone, and the picture tilts less. */
+.pf-showcase .pf-bits, .pf-showcase .pf-tape, .pf-showcase .pf-shot-shine { display: none; }
+.pf-showcase .pf-shot { transform: perspective(900px) rotateY(calc(var(--mx) * 8deg)) rotateX(calc(var(--my) * -6deg)) rotate(2deg); }
+.pf-showcase:hover .pf-shot { transform: perspective(900px) rotateY(calc(var(--mx) * 8deg)) rotateX(calc(var(--my) * -6deg)) rotate(1deg) translateY(-3px); }
+@media (min-width: 561px) {
+  .pf-hero-inner > .pf-showcase .pf-shot { right: 3%; top: 6%; width: 56%; }
+  .pf-hero-inner > .pf-showcase .pf-feature-copy { right: 61%; }
+}
+
+/* ⋯ sits at the end of the role-tag row (every layout has that row), out of the cover and the featured work */
+.pf-hero-info .pf-identity-actions { align-self: center; grid-area: tags; justify-self: end; margin: 14px 0 0; min-height: 0; position: relative; right: auto; top: auto; z-index: 7; }
+.pf-hero-info .pf-tags { padding-right: 52px; }
+.pf-hero-inner .pf-identity-actions > .pf-menu > button,
+.pf-hero-inner:has(> .pf-cover:not([data-cover="plain"])) .pf-identity-actions > .pf-menu > button {
+  background: #FFF8F0; border: 1px solid var(--pf-ink); color: var(--pf-ink); height: 40px; width: 40px;
+}
+.pf-hero-inner .pf-identity-actions > .pf-menu > button:hover { background: var(--pf-ink); color: #FFF8F0; }
+@media (max-width: 560px) { .pf-hero-info .pf-identity-actions { margin-top: 10px; } }
