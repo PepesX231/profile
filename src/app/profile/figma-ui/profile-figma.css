@@ -2180,3 +2180,11 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
 }
 .pf-hero-inner .pf-identity-actions > .pf-menu > button:hover { background: var(--pf-ink); color: #FFF8F0; }
 @media (max-width: 560px) { .pf-hero-info .pf-identity-actions { margin-top: 10px; } }
+
+/* round 16: team members show their names (it was a hover tooltip only, so phones never saw it) */
+.pf-members { gap: 14px 10px; }
+.pf-members li { align-items: center; display: flex; flex-direction: column; gap: 6px; width: 72px; }
+.pf-members .pf-crown { left: calc(50% + 8px); right: auto; }
+.pf-member-name { -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--pf-ink); display: -webkit-box; font-size: 12px; font-weight: 600; line-height: 1.3; overflow: hidden; overflow-wrap: anywhere; text-align: center; }
+/* no certificate yet: the same plain box as "no work yet" */
+.pf-certificate-none { margin: 0 auto; max-width: 760px; }

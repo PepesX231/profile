@@ -2055,18 +2055,10 @@ function CertificatePreview({ owner, course, fileUrl, certId, issuedAt, verifyUr
       </div>
     );
   }
+  // No certificate yet: say so plainly. (A sample certificate with the student's name on it looked like a real one.)
   return (
-    <div className="pf-certificate">
-      <div className="pf-certificate-stage">
-        <div className="pf-certificate-paper" aria-hidden="true">
-          <small>HamsterHub</small>
-          <b>เกียรติบัตร</b>
-          <em>มอบให้แก่</em>
-          <strong>{owner}</strong>
-          <span>{course}</span>
-        </div>
-        <span className="pf-pill pf-pill--solid is-disabled">ยังไม่มีเกียรติบัตร</span>
-      </div>
+    <div className="pf-banner is-empty is-compact pf-certificate-none">
+      <p className="pf-banner-empty-note">คอร์สนี้ยังไม่มีเกียรติบัตร<br />เมื่อได้รับแล้วจะขึ้นที่นี่</p>
     </div>
   );
 }
@@ -2139,9 +2131,10 @@ function ProjectDetail({ project, member, onBack }: { project: MemberGameAppeara
             {team.map((person, personIndex) => {
               const isOwner = normalize(person.username || person.name) === ownerKey || (personIndex === 0 && !project.teamMembers?.length);
               return (
-                <li key={`${person.memberId || person.discordId || person.name}-${personIndex}`} title={person.name}>
-                  <span className="pf-avatar pf-avatar--small">{person.profileSrc ? <img src={person.profileSrc} alt={person.name} /> : <UserRound size={18} />}</span>
+                <li key={`${person.memberId || person.discordId || person.name}-${personIndex}`}>
+                  <span className="pf-avatar pf-avatar--small">{person.profileSrc ? <img src={person.profileSrc} alt="" /> : <UserRound size={18} />}</span>
                   {isOwner ? <Crown className="pf-crown" size={16} aria-label="เจ้าของผลงาน" /> : null}
+                  <span className="pf-member-name">{person.name || person.username}</span>
                 </li>
               );
             })}
