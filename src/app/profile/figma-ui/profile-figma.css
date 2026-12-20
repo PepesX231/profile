@@ -2295,3 +2295,8 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   .pf-root .navbar.navbar--unified .nav-center, .pf-root .navbar.navbar--unified .nav-showcase-btn { display: none; }
   .pf-root .navbar.navbar--unified .hamburger-button { align-items: center; display: flex; font-size: 2rem; height: 42px; justify-content: center; width: 42px; }
 }
+/* round 19: round avatar like the new site, and the coin without its box */
+.pf-root .navbar.navbar--unified .nav-profile-avatar-link { border: 0; border-radius: 50%; box-shadow: none; flex-basis: 40px; height: 40px; width: 40px; }
+.pf-root .navbar.navbar--unified .nav-profile-avatar-link:hover, .pf-root .navbar.navbar--unified .nav-profile-avatar-link:focus-visible { border: 0; box-shadow: 0 0 0 3px rgba(207, 109, 23, .2); }
+.pf-root .navbar.navbar--unified .nav-profile-avatar-image, .pf-root .navbar.navbar--unified .nav-profile-avatar-fallback { border-radius: 50%; }
+.pf-root .navbar.navbar--unified .nav-coin-balance { background: transparent; padding: 0; }

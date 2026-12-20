@@ -2266,6 +2266,26 @@ function LineMark() {
 /* ───────────────────────── Root ───────────────────────── */
 
 export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadError = "", initialView = "profile", readOnly = false }: Props) {
+  // the top menu's Project Showcase button opens the works page in this same tab (owner's request);
+  // the shared Navbar can't be edited, so this page points its button there itself
+  useEffect(() => {
+    const WORKS = "https://www.hamsterhub.co/works";
+    const pick = (target: EventTarget | null) => (target instanceof Element ? target.closest<HTMLAnchorElement>(".nav-showcase-btn, .mobile-menu-showcase") : null);
+    const point = () => document.querySelectorAll<HTMLAnchorElement>(".nav-showcase-btn, .mobile-menu-showcase").forEach((a) => { a.href = WORKS; a.removeAttribute("target"); });
+    const onClick = (event: MouseEvent) => {
+      const link = pick(event.target);
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      window.location.assign(WORKS);
+    };
+    point();
+    const watch = new MutationObserver(point);
+    const bar = document.querySelector(".navbar");
+    if (bar) watch.observe(bar, { childList: true, subtree: true });
+    window.addEventListener("click", onClick, true);
+    return () => { watch.disconnect(); window.removeEventListener("click", onClick, true); };
+  }, []);
   const router = useRouter();
   const { member: viewer } = useAuth();
   // Never mix the signed-in viewer's own account data into someone else's public profile.
