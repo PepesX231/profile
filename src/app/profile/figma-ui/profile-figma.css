@@ -2518,3 +2518,49 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   .pf-course-pic { aspect-ratio: 16 / 10; grid-row: auto; width: 100%; }
   .pf-course-actions { grid-column: 1; }
 }
+/* ══════════ round 26: phones ══════════
+   The hanging badge comes back in place of the round photo, everything is square, no divider lines,
+   course cards keep their shadow, and the About tab is short enough to read at a glance. */
+@media (max-width: 560px) {
+  .pf-root .pf-hero-inner {
+    grid-template-areas: "show show" "badge name" "badge tags" "badge ." "stats stats" "invite invite" "link link";
+    grid-template-columns: 132px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr;
+  }
+  .pf-root .pf-hero-badge { display: block; grid-area: badge; margin: 0 0 0 8px; min-height: 236px; }
+  .pf-root .pf-hero-info .pf-avatar { display: none; }
+  .pf-root .pf-bw-frame::after { display: none; }
+  .pf-root .pf-bw-cap { bottom: 0; padding: 36px 16px 12px; }
+  .pf-root .pf-m-name { margin: 16px 44px 0 0; }
+  .pf-root .pf-m-name strong { font-size: 24px; }
+  .pf-root .pf-m-name span { font-size: 14px; }
+  .pf-root .pf-hero-info .pf-tags { margin: 10px 12px 0 0; }
+  .pf-root .pf-hero-info .pf-identity-actions { grid-area: name; margin: 8px 4px 0 0; }
+  .pf-root .pf-hero-info .pf-stats, .pf-root .pf-hero-info .pf-stats > div + div { border: 0; }
+  .pf-root .pf-hero-info .pf-stats { margin: 8px 16px 0; padding: 14px 0 4px; }
+  .pf-root .pf-hero-info .pf-invite-cta { margin-top: 12px; }
+  /* course cards: room under the row so the shadow isn't cut, and a softer shadow */
+  .pf-course-list { padding-bottom: 28px; }
+  .pf-course-list > li, .pf-course-list > li:hover, .pf-course-list > li.is-on { box-shadow: 0 10px 18px -12px rgba(29, 23, 18, .7); transform: none; }
+  /* About: one line per skill, tools as small chips, short reviews */
+  .pf-tools ul { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+  .pf-tools li { gap: 8px; min-height: 0; padding: 8px 10px; }
+  .pf-tools li .pf-tool-mark { height: 28px; width: 28px; }
+  .pf-tools li .pf-tool-text b { font-size: 14px; }
+  .pf-tools li .pf-tool-text small { display: none; }
+  .pf-tools li em { display: none; }
+  .pf-scores { display: grid; gap: 8px; }
+  .pf-scores li {
+    align-items: center; column-gap: 10px; display: grid; grid-template-areas: "skill level" "bar bar";
+    grid-template-columns: minmax(0, 1fr) auto; min-height: 0; padding: 12px 14px; row-gap: 8px;
+  }
+  .pf-scores li .pf-score-skill { font-size: 15px; font-weight: 700; grid-area: skill; margin: 0; }
+  .pf-scores li .pf-score-level { font-size: 15px; grid-area: level; margin: 0; }
+  .pf-scores li > i { grid-area: bar; margin: 0; }
+  .pf-scores li .pf-score-meaning, .pf-scores li .pf-score-number { display: none; }
+  .pf-reviews li { padding: 14px 16px; transform: none; }
+  .pf-reviews .pf-review-text { -webkit-box-orient: vertical; -webkit-line-clamp: 3; display: -webkit-box; font-size: 15px; overflow: hidden; }
+}
+@media (max-width: 560px) {
+  /* the strap comes out from under the picture instead of drawing over its caption */
+  .pf-root .pf-hero-inner > .pf-showcase.pf-bigwork { position: relative; z-index: 4; }
+}
