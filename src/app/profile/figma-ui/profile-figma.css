@@ -2586,3 +2586,6 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   /* on the white sheet the ⋮ button stays a plain icon whatever cover is picked */
   .pf-root .pf-hero-inner .pf-hero-info .pf-identity-actions > .pf-menu > button { background: transparent; border: 0; color: var(--pf-ink); }
 }
+/* round 29: the phone menu shows the new names too (the link's own text is hidden, the new name drawn in its place) */
+.pf-root .navbar .mobile-menu-item[data-pf-label] { font-size: 0 !important; }
+.pf-root .navbar .mobile-menu-item[data-pf-label]::before { content: attr(data-pf-label); font-size: 17px; }

@@ -2246,18 +2246,27 @@ function LineMark() {
 
 export function ProfileFigmaClient({ member, publicProfileUrl = "", profileLoadError = "", initialView = "profile", readOnly = false }: Props) {
   // the top menu's links get the main site's pointing effects (Navbar.jsx can't be edited, so this page adds
-  // the extra pieces itself): Home rolls to its Thai name, Course shines gold, Activity gets a hand-drawn
-  // circle and a paw, About hops letter by letter with a pixel "!". The link's own text stays for screen readers.
+  // the extra pieces itself): Home rolls to its Thai name, Course shines gold, About (the third link) gets a hand-drawn
+  // circle and a paw, HamsQuest (the fourth) hops letter by letter with a pixel "!". The link's own text stays for screen readers.
   useEffect(() => {
     const KINDS = ["roll", "gold", "circle", "hop"] as const;
-    const ROLL_TO: Record<string, string> = { Home: "หน้าแรก", Course: "คอร์สเรียน", Activity: "กิจกรรม", About: "เกี่ยวกับเรา" };
+    const ROLL_TO: Record<string, string> = { Home: "หน้าแรก", Course: "คอร์สเรียน", About: "เกี่ยวกับเรา" };
+    // the owner's new menu names: the third link reads "About", the fourth "HamsQuest" (where they lead is unchanged)
+    const RENAME: Record<string, string> = { Activity: "About", About: "HamsQuest" };
     const svgNs = "http://www.w3.org/2000/svg";
     const el = (tag: string, cls?: string, text?: string) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text) node.textContent = text; return node; };
     const dress = () => {
+      document.querySelectorAll<HTMLAnchorElement>(".mobile-menu .mobile-menu-item").forEach((item) => {
+        if (item.dataset.pfLabel) return;
+        const name = RENAME[(item.textContent || "").trim()];
+        if (name) { item.dataset.pfLabel = name; item.setAttribute("aria-label", name); }
+      });
       document.querySelectorAll<HTMLAnchorElement>(".navbar .nav-center .nav-link-item").forEach((link, linkIndex) => {
         if (link.dataset.pfFx) return;
         const kind = KINDS[linkIndex % KINDS.length];
-        const label = (link.textContent || "").trim();
+        const raw = (link.textContent || "").trim();
+        const label = RENAME[raw] || raw;
+        if (label !== raw) link.setAttribute("aria-label", label);
         const fx = el("span", `pf-fx pf-fx--${kind}`);
         fx.setAttribute("aria-hidden", "true");
         if (kind === "roll") {
