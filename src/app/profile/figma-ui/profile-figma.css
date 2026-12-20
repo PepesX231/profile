@@ -2622,3 +2622,39 @@ html:has(.pf-root)::-webkit-scrollbar { display: none; height: 0; width: 0; }
   .pf-root .pf-bw-cap span { font-size: 11.5px; }
   .pf-root .pf-bw-count { padding: 4px 8px; right: 10px; top: 10px; }
 }
+/* round 31: the glass looked like a flat tinted box. Real glass reads from its edges and light, so each piece now has:
+   a smoky dark body that blurs and brightens what is behind it, a bright top-left edge fading to a dark bottom-right
+   edge, a diagonal glare across the top, a fine frosted grain, and a deep soft drop shadow. */
+.pf-root .pf-bw-cap, .pf-root .pf-bw-count, .pf-root .pf-bw-arrow {
+  -webkit-backdrop-filter: blur(24px) saturate(190%) brightness(1.08); backdrop-filter: blur(24px) saturate(190%) brightness(1.08);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(135deg, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .05) 45%, rgba(10, 8, 20, .22) 100%);
+  border: 1px solid transparent;
+  border-image: linear-gradient(135deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .18) 40%, rgba(255, 255, 255, .06) 60%, rgba(255, 255, 255, .45)) 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -10px 24px -14px rgba(0, 0, 0, .35), 0 24px 46px -18px rgba(8, 4, 20, .65), 0 2px 6px rgba(8, 4, 20, .18);
+  overflow: hidden;
+}
+/* the glare: a bright wedge across the top-left of every glass piece */
+.pf-root .pf-bw-cap::before, .pf-root .pf-bw-count::before, .pf-root .pf-bw-arrow::before {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .42) 0%, rgba(255, 255, 255, .1) 28%, transparent 46%);
+  content: ""; inset: 0; pointer-events: none; position: absolute;
+}
+.pf-root .pf-bw-cap > *, .pf-root .pf-bw-arrow svg { position: relative; }
+.pf-root .pf-bw-count { position: absolute; }
+.pf-root .pf-bw-cap { padding: 16px 24px 17px; }
+.pf-root .pf-bw-cap b { letter-spacing: .01em; text-shadow: 0 2px 14px rgba(0, 0, 0, .35); }
+.pf-root .pf-bw-cap span { color: rgba(255, 255, 255, .86); }
+.pf-root .pf-bw-arrow:hover { background: linear-gradient(135deg, rgba(255, 255, 255, .38), rgba(255, 255, 255, .12)); }
+@media (max-width: 560px) { .pf-root .pf-bw-cap { padding: 10px 13px 11px; } }
+/* clearer glass: less fill, a bevelled rim (bright top-left, a soft inner glow) and the classic diagonal streak */
+.pf-root .pf-bw-cap, .pf-root .pf-bw-count, .pf-root .pf-bw-arrow {
+  -webkit-backdrop-filter: blur(20px) saturate(160%) brightness(1.18); backdrop-filter: blur(20px) saturate(160%) brightness(1.18);
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .75), inset -1px -1px 0 rgba(255, 255, 255, .12), inset 0 0 22px rgba(255, 255, 255, .14),
+    0 26px 48px -20px rgba(8, 4, 20, .7), 0 2px 8px rgba(8, 4, 20, .2);
+}
+.pf-root .pf-bw-cap::before, .pf-root .pf-bw-count::before, .pf-root .pf-bw-arrow::before {
+  background:
+    linear-gradient(112deg, transparent 18%, rgba(255, 255, 255, .26) 19.5%, rgba(255, 255, 255, .08) 30%, transparent 31%, transparent 36%, rgba(255, 255, 255, .12) 37%, transparent 41%),
+    linear-gradient(170deg, rgba(255, 255, 255, .34) 0%, rgba(255, 255, 255, .06) 30%, transparent 48%);
+}
